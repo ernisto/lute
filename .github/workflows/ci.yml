@@ -2,11 +2,12 @@ name: CI
 
 on:
   push:
-    branches: ["primary", "release/**"]
+    branches: ["primary", "fork", "release/**"]
   pull_request:
-    branches: ["primary"]
+    branches: ["primary", "fork"]
   merge_group:
     branches: ["primary"]
+  workflow_dispatch:
 
 # CI on the "primary" branch opts out of concurrency grouping by using the run's
 # unique run_id.

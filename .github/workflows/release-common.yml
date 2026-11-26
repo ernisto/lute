@@ -14,7 +14,7 @@ on:
         value: ${{ jobs.release.outputs.version }}
 
 env:
-  IS_NIGHTLY: ${{ inputs.branch == 'primary' }}
+  IS_NIGHTLY: ${{ inputs.branch == 'primary' || inputs.branch == 'fork' }}
 
 jobs:
   check:
@@ -25,9 +25,11 @@ jobs:
     steps:
       - name: Validate CI status
         id: check
+        # A release started by hand skips the CI check; scheduled ones still wait on CI.
+        if: ${{ github.event_name != 'workflow_dispatch' }}
         run: |
           LAST_STATUS=$(curl -s -H "Authorization: Bearer ${{ secrets.GITHUB_TOKEN }}" \
-            "https://api.github.com/repos/luau-lang/lute/actions/workflows/ci.yml/runs?branch=${{ inputs.branch }}&status=completed&per_page=1" \
+            "https://api.github.com/repos/${{ github.repository }}/actions/workflows/ci.yml/runs?branch=${{ inputs.branch }}&status=completed&per_page=1" \
             | jq -r '.workflow_runs[0].conclusion')
           if [[ "$LAST_STATUS" != "success" ]]; then
             echo "The latest CI run on '${{ inputs.branch }}' branch did not succeed. Aborting release."
@@ -109,6 +111,8 @@ jobs:
 
   release:
     needs: [check, build]
+    # A release started by hand publishes whichever builds succeeded, e.g. when no macOS runner is free.
+    if: ${{ !cancelled() && needs.check.result == 'success' && (needs.build.result == 'success' || github.event_name == 'workflow_dispatch') }}
     runs-on: ubuntu-latest
 
     permissions:

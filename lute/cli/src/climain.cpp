@@ -132,6 +132,8 @@ static const char* CHECK_HELP_STRING = R"(Usage: lute check <file1.luau> [file2.
 Check Options:
 	-j<N>         Type check with N threads.
 		Defaults to the number of hardware threads, up to 8.
+	--definition <path>, --definition=<path>
+		Load a definition file before type checking, after those of lute.check.definitions. Repeatable.
 	--fflags=<flags>
 		Comma-separated list of fast flags to enable/disable (--fflags=true,false,LuauFlag1=true,LuauFlag2=false).
 	-h, --help    Display this usage message.
@@ -493,6 +495,7 @@ int handleRunCommand(int argc, char** argv, int argOffset, bool packageAwareness
 int handleCheckCommand(int argc, char** argv, int argOffset, LuteReporter& reporter)
 {
     std::vector<std::string> files;
+    std::vector<std::string> definitionPaths;
     std::optional<unsigned int> threadCount;
 
     for (int i = argOffset; i < argc; ++i)
@@ -507,6 +510,20 @@ int handleCheckCommand(int argc, char** argv, int argOffset, LuteReporter& repor
         else if (strncmp(currentArg, "--fflags=", 9) == 0)
         {
             setLuauFlags(currentArg + 9);
+        }
+        else if (strncmp(currentArg, "--definition=", 13) == 0)
+        {
+            definitionPaths.push_back(currentArg + 13);
+        }
+        else if (strcmp(currentArg, "--definition") == 0)
+        {
+            if (i + 1 >= argc)
+            {
+                reporter.reportError("Error: '--definition' expects a path to a definition file.");
+                reporter.reportOutput(CHECK_HELP_STRING);
+                return 1;
+            }
+            definitionPaths.push_back(argv[++i]);
         }
         else if (strncmp(currentArg, "-j", 2) == 0)
         {
@@ -542,7 +559,7 @@ int handleCheckCommand(int argc, char** argv, int argOffset, LuteReporter& repor
         return 1;
     }
 
-    return typecheck(files, reporter, std::nullopt, threadCount);
+    return typecheck(files, reporter, std::nullopt, threadCount, definitionPaths);
 }
 
 int handleCompileCommand(int argc, char** argv, int argOffset, LuteReporter& reporter)

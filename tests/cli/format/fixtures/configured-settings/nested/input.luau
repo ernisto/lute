@@ -1,4 +1,4 @@
 print("a")
-if x then
+do
 	print("b")
 end

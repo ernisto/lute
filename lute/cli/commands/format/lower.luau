@@ -47,7 +47,6 @@ const indent = doc.indent
 
 -- forward declarations
 local expr: (node: any) -> Doc
-local stat: (node: any) -> Doc
 local typeDoc: (node: any) -> Doc
 local typePack: (node: any) -> Doc
 local blockBody: (block: any, closing: any, collapseEmpty: boolean?) -> Doc
@@ -412,10 +411,21 @@ end
 -- `{ a, b }` flat, or one entry per line with a trailing comma when broken.
 -- Comments before the closing brace stay inside, at the entries' indentation.
 const function braced(open: any, entries: { any }, lowerEntry: (any) -> Doc, close: any): Doc
-	const closeComments = leadingComments(close)
+	-- Comments before the closing brace, each on its own line.
+	const commentLines: { Doc } = {}
+	for _, item in close.leadingTrivia do
+		if isComment(item) then
+			table.insert(commentLines, doc.newline)
+			table.insert(commentLines, commentText(item))
+		end
+	end
+	const closeComments = concat(commentLines)
 	state.skipLeading[close] = true
 	if #entries == 0 then
-		return concat({ tok(open), indent(closeComments), tok(close) })
+		if #commentLines == 0 then
+			return concat({ tok(open), tok(close) })
+		end
+		return concat({ tok(open), indent(closeComments), doc.newline, tok(close) })
 	end
 
 	const parts: { Doc } = {}
@@ -441,15 +451,12 @@ const function braced(open: any, entries: { any }, lowerEntry: (any) -> Doc, clo
 	-- A table written with a line break after `{` stays expanded.
 	const firstEntry = firstToken(entries[1])
 	const expanded = firstEntry ~= nil and firstEntry.location.beginLine > open.location.endLine
-	return group(
-		concat({
-			tok(open),
-			indent(concat({ doc.softspace, concat(parts), closeComments })),
-			doc.softspace,
-			tok(close),
-		}),
-		{ shouldBreak = expanded }
-	)
+	return group(concat({
+		tok(open),
+		indent(concat({ doc.softspace, concat(parts), closeComments })),
+		doc.softspace,
+		tok(close),
+	}), { shouldBreak = expanded })
 end
 
 ------------------------------------------------------------------------------
@@ -497,8 +504,6 @@ const function anyNode(node: any, visit: (any) -> boolean): boolean
 	return false
 end
 
-local huggable: (node: any) -> boolean
-
 const function isMultilineString(node: any): boolean
 	return node.tag == "string" and string.find(node.value.text, "\n") ~= nil
 end
@@ -515,7 +520,7 @@ const function mustBreakArguments(node: any): boolean
 	end
 	return false
 end
-function huggable(node: any): boolean
+const function huggable(node: any): boolean
 	if node.tag == "table" or node.tag == "function" then
 		return true
 	elseif node.tag == "cast" then
@@ -563,6 +568,22 @@ const function argumentsDoc(node: any, chained: boolean): Doc
 	end
 	const close = if node.closeParens then tok(node.closeParens) else ")"
 
+	-- A comment before an argument puts each argument on its own line.
+	for _, argument in arguments do
+		const start = firstToken(argument)
+		for _, item in if start then start.leadingTrivia else {} do
+			if isComment(item) then
+				return concat({
+					open,
+					indent(concat({ doc.newline, punctuated(arguments, expr, doc.newline) })),
+					doc.newline,
+					close,
+					closeComments,
+				})
+			end
+		end
+	end
+
 	-- When the last argument can break inside itself (`f(a, {`, `f(function()`,
 	-- `f(g(`), the call stays on its line and only that argument breaks.
 	const last: any = arguments[#arguments]
@@ -597,15 +618,12 @@ const function argumentsDoc(node: any, chained: boolean): Doc
 	end
 
 	return concat({
-		group(
-			concat({
-				open,
-				indent(concat({ doc.softline, punctuated(arguments, expr, doc.softspace) })),
-				doc.softline,
-				close,
-			}),
-			{ shouldBreak = mustBreakArguments(node) }
-		),
+		group(concat({
+			open,
+			indent(concat({ doc.softline, punctuated(arguments, expr, doc.softspace) })),
+			doc.softline,
+			close,
+		}), { shouldBreak = mustBreakArguments(node) }),
 		closeComments,
 	})
 end
@@ -1529,7 +1547,7 @@ const function typeAliasStat(node: any): Doc
 	return concat({ head, " ", typeDoc(aliased) })
 end
 
-function stat(node: any): Doc
+const function stat(node: any): Doc
 	const tag = node.tag
 	if tag == "do" then
 		return headedBody({ tok(node.doKeyword) }, node.body, node.endKeyword)
@@ -1723,10 +1741,21 @@ const function endLine(token: any): number
 end
 
 -- The source text from the start of `first` to the end of `last`.
-const function sourceBetween(first: any, last: any): string
+-- The source of `statement` from `first` through the comments trailing `last`.
+-- It ends at the later of `last` and the statement: a quoted singleton type's
+-- token location stops short of its quotes.
+const function sourceBetween(first: any, last: any, statement: any): string
 	const offsets = state.lineOffsets
+	const function offset(location: any): number
+		return offsets[location.endLine] + location.endColumn - 2
+	end
+	local to = math.max(offset(last.location), offset(statement.location))
+	for _, item in last.trailingTrivia do
+		if isComment(item) then
+			to = math.max(to, offset(item.location))
+		end
+	end
 	const from = offsets[first.location.beginLine] + first.location.beginColumn - 1
-	const to = offsets[last.location.endLine] + last.location.endColumn - 2
 	return string.sub(state.source, from, to)
 end
 
@@ -1801,13 +1830,11 @@ const function sortRequires(statements: { any }): ({ any }, { [any]: any })
 	local index = 1
 	while index <= #ordered do
 		local stop = index
-		while
-			requireName(ordered[index])
+		while requireName(ordered[index])
 			and ordered[stop + 1]
 			and requireName(ordered[stop + 1])
 			and firstCommentOf(firstToken(ordered[stop + 1])) == nil
-			and firstToken(ordered[stop + 1]).location.beginLine - endLine(lastToken(ordered[stop])) < 2
-		do
+			and firstToken(ordered[stop + 1]).location.beginLine - endLine(lastToken(ordered[stop])) < 2 do
 			stop += 1
 		end
 		if stop > index then
@@ -1858,8 +1885,9 @@ const function statements(block: any): ({ Doc }, number?)
 		elseif directive == "end" then
 			ignoring = false
 		end
-		if first and last and (ignoring or directive == "ignore") then
-			table.insert(parts, sourceBetween(first, last))
+		const ignored = first and last and (ignoring or directive == "ignore")
+		if ignored then
+			table.insert(parts, sourceBetween(first, last, statement))
 		else
 			table.insert(parts, stat(statement))
 		end
@@ -1870,7 +1898,9 @@ const function statements(block: any): ({ Doc }, number?)
 			table.insert(parts, ";")
 		end
 		if last ~= nil then
-			table.insert(parts, trailingComments(last, false))
+			if not ignored then
+				table.insert(parts, trailingComments(last, false))
+			end
 			-- Sorted requires print out of source order.
 			prevLine = math.max(prevLine or 0, endLine(last))
 		end

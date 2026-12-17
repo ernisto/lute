@@ -111,6 +111,8 @@ jobs:
 
   release:
     needs: [check, build]
+    # A release started by hand publishes whichever builds succeeded, e.g. when no macOS runner is free.
+    if: ${{ !cancelled() && needs.check.result == 'success' && (needs.build.result == 'success' || github.event_name == 'workflow_dispatch') }}
     runs-on: ubuntu-latest
 
     permissions:

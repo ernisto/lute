@@ -73,8 +73,17 @@ test.suite("FormatStyluaRules", function(suite)
 		)
 	end)
 
+	suite:case("keeps comments before a closing brace or an argument on their own lines", function(assert)
+		const source = "local t = {\n\ta = 1,\n\t-- c\n}\nlocal e = {\n\t-- only\n}\n"
+			.. "type T = {\n\ta: number,\n\t-- c\n}\nf(\n\t-- lead\n\tfunction() end\n)\n"
+		assert.eq(fmt(source), source)
+	end)
+
 	suite:case("honors stylua: ignore", function(assert)
 		const source = "-- stylua: ignore\nlocal   x   =   1\nlocal   y=2\n"
 		assert.eq(fmt(source), "-- stylua: ignore\nlocal   x   =   1\nlocal y = 2\n")
+		-- Kept byte for byte, through quoted singleton types and trailing comments.
+		const typed = '-- stylua: ignore\ntype T =\n\t| "A"    -- a\n\t| "Bc"   -- b\n'
+		assert.eq(fmt(typed), typed)
 	end)
 end)

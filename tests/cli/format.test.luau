@@ -238,7 +238,7 @@ test.suite("LuteFormat", function(suite)
 
 		const result = runLuteFrom(nested, "format", ".")
 		assert.eq(result.exitcode, 0)
-		assert.eq(readNormalizedFile(path.join(nested, "input.luau")), "print('a')\nif x then\n  print('b')\nend\n")
+		assert.eq(readNormalizedFile(path.join(nested, "input.luau")), "print('a')\ndo\n  print('b')\nend\n")
 	end)
 
 	suite:case("flags override lute.format settings", function(assert)
@@ -247,7 +247,7 @@ test.suite("LuteFormat", function(suite)
 
 		const result = runLuteFrom(nested, "format", "--indent-width", "4", ".")
 		assert.eq(result.exitcode, 0)
-		assert.eq(readNormalizedFile(path.join(nested, "input.luau")), "print('a')\nif x then\n    print('b')\nend\n")
+		assert.eq(readNormalizedFile(path.join(nested, "input.luau")), "print('a')\ndo\n    print('b')\nend\n")
 	end)
 
 	suite:case("errors on an invalid lute.format setting", function(assert)

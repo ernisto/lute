@@ -208,22 +208,11 @@ test.suite("FormatRender", function(suite)
 		assert.eq(layout.render(d, { width = 80 }), "f(\na\nb\n)")
 	end)
 
-	suite:case("measures text in code points rather than bytes", function(assert)
-		-- `aéé b` is 5 columns but 7 bytes.
+	suite:case("measures text in bytes, as StyLua does", function(assert)
+		-- `aéé b` is 5 code points but 7 bytes.
 		const d = doc.group(doc.concat({ "aéé", doc.softspace, "b" }))
-		assert.eq(layout.render(d, { width = 5 }), "aéé b")
-	end)
-
-	suite:case("tracks the column in code points after printed text", function(assert)
-		-- `éééé` leaves the cursor at column 4, so `a b` fits in the 3 left.
-		const d = doc.concat({ "éééé", doc.group(doc.concat({ "a", doc.softspace, "b" })) })
-		assert.eq(layout.render(d, { width = 7 }), "ééééa b")
-	end)
-
-	suite:case("measures the first line of multiline text in code points", function(assert)
-		-- `f(éé` is 4 columns but 6 bytes, and the line ends there.
-		const d = doc.group(doc.concat({ "f(", doc.softline, "éé\nx" }))
-		assert.eq(layout.render(d, { width = 4 }), "f(éé\nx")
+		assert.eq(layout.render(d, { width = 6 }), "aéé\nb")
+		assert.eq(layout.render(d, { width = 7 }), "aéé b")
 	end)
 
 	suite:case("measures invalid UTF-8 in bytes", function(assert)

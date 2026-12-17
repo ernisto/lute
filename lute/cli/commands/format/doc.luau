@@ -4,7 +4,7 @@
 	map to function calls, table literals, and other grouping constructs in the AST.
 ]]
 
-export type Doc = TextDoc | GroupDoc | IndentDoc | SuffixDoc | ConcatDoc | ChoiceDoc | NewlineDoc
+export type Doc = TextDoc | GroupDoc | IndentDoc | SuffixDoc | ConcatDoc | ChoiceDoc | NewlineDoc | FittingDoc
 
 const docLib = {}
 
@@ -72,10 +72,26 @@ function docLib.choice(options: { read flat: Doc?, read broken: Doc? }): ChoiceD
 	})
 end
 
+export type FittingDoc = { read tag: "fitting", read states: { read [number]: Doc }, read firstLineOnly: boolean }
+
+--- Prints the first of `states` whose every line fits when printed flat, or
+--- else the last one printed normally. Flat, it prints the first state. With
+--- `firstLineOnly`, a state only needs its first line to fit.
+function docLib.firstFitting(states: { read [number]: Doc }, options: { read firstLineOnly: boolean? }?): FittingDoc
+	return table.freeze({
+		tag = "fitting" :: "fitting",
+		states = table.freeze(table.clone(states)),
+		firstLineOnly = options ~= nil and options.firstLineOnly == true,
+	})
+end
+
 export type NewlineDoc = { read tag: "newline" }
 
 --- Always a newline, and forces every enclosing group to break.
 docLib.newline = table.freeze({ tag = "newline" :: "newline" })
+
+--- Prints nothing, but forces every enclosing group to break, like a newline would.
+docLib.breakParent = docLib.group(docLib.none, { shouldBreak = true })
 
 --- Nothing when the enclosing group is flat, a newline when it is broken.
 docLib.softline = docLib.choice({ broken = docLib.newline, flat = docLib.none })

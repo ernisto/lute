@@ -232,6 +232,42 @@ test.suite("LuteFormat", function(suite)
 		assert.eq(fs.readFileToString(child("unformatted.luau")), UNFORMATTED)
 	end)
 
+	suite:case("reads lute.format settings, each key from the nearest config setting it", function(assert)
+		copyFixture("configured-settings")
+		const nested = child("nested")
+
+		const result = runLuteFrom(nested, "format", ".")
+		assert.eq(result.exitcode, 0)
+		assert.eq(readNormalizedFile(path.join(nested, "input.luau")), "print('a')\nif x then\n  print('b')\nend\n")
+	end)
+
+	suite:case("flags override lute.format settings", function(assert)
+		copyFixture("configured-settings")
+		const nested = child("nested")
+
+		const result = runLuteFrom(nested, "format", "--indent-width", "4", ".")
+		assert.eq(result.exitcode, 0)
+		assert.eq(readNormalizedFile(path.join(nested, "input.luau")), "print('a')\nif x then\n    print('b')\nend\n")
+	end)
+
+	suite:case("errors on an invalid lute.format setting", function(assert)
+		copyFixture("invalid-settings")
+
+		const result = runLute("format", path.format(workdir))
+		assert.eq(result.exitcode, 1)
+		assert.strContains(result.stdout, "lute.format.quoteStyle must be one of AutoPreferDouble")
+		assert.eq(fs.readFileToString(child("unformatted.luau")), UNFORMATTED)
+	end)
+
+	suite:case("warns about and ignores an unknown lute.format setting", function(assert)
+		copyFixture("unknown-settings")
+
+		const result = runLute("format", path.format(workdir))
+		assert.eq(result.exitcode, 0)
+		assert.strContains(result.stdout, "unknown setting lute.format.notASetting")
+		assert.eq(readNormalizedFile(child("input.luau")), "print('a')\n")
+	end)
+
 	suite:case("rejects a --width or --indent-width that is not a positive integer", function(assert)
 		copyFixture("formatting")
 		const target = child("unformatted.luau")

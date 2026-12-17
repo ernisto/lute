@@ -30,10 +30,9 @@ const function branchFor(node: doc.ChoiceDoc, mode: Mode): doc.Doc
 	return if mode == "break" then node.broken else node.flat
 end
 
--- Columns `text` takes up, counting each UTF-8 code point as one. Text that is
--- not valid UTF-8 falls back to one column per byte.
+-- Columns `text` takes up, counted in bytes as StyLua does.
 const function columns(text: string): number
-	return utf8.len(text) or #text
+	return #text
 end
 
 -- Widths already computed during this render, keyed by node. Docs are immutable
@@ -70,6 +69,8 @@ const function flatWidth(node: doc.Doc, widths: FlatWidths): number
 		width = if node.shouldBreak then math.huge else flatWidth(node.contents, widths)
 	elseif node.tag == "choice" then
 		width = flatWidth(node.flat, widths)
+	elseif node.tag == "fitting" then
+		width = flatWidth(node.states[1], widths)
 	else
 		-- A suffix prints once the line has ended, so it costs the line nothing.
 		width = 0
@@ -114,6 +115,8 @@ const function hasHardBreak(node: doc.Doc, breaks: HardBreaks): boolean
 		result = node.shouldBreak or hasHardBreak(node.contents, breaks)
 	elseif node.tag == "choice" then
 		result = hasHardBreak(node.flat, breaks)
+	elseif node.tag == "fitting" then
+		result = hasHardBreak(node.states[1], breaks)
 	end
 	-- A suffix prints once the line has ended, so it never breaks the line.
 
@@ -171,6 +174,8 @@ const function fits(first: Step, rest: { Step }, remaining: number, widths: Flat
 			table.insert(work, makeStep(current.level, mode, node.contents))
 		elseif node.tag == "choice" then
 			table.insert(work, makeStep(current.level, current.mode, branchFor(node, current.mode)))
+		elseif node.tag == "fitting" then
+			table.insert(work, makeStep(current.level, current.mode, node.states[1]))
 		elseif node.tag == "newline" then
 			return true
 		end
@@ -178,6 +183,51 @@ const function fits(first: Step, rest: { Step }, remaining: number, widths: Flat
 	end
 
 	return false
+end
+
+-- Whether `node`, printed flat from `column` at indent `level`, keeps every
+-- line within `width`. Its own newlines start lines at their indentation; a
+-- group that must break never fits.
+const function fitsEveryLine(
+	node: doc.Doc,
+	level: number,
+	column: number,
+	width: number,
+	indentWidth: number,
+	firstLineOnly: boolean
+): boolean
+	const work: { Step } = { makeStep(level, "flat", node) }
+	while #work > 0 do
+		const current = table.remove(work) :: Step
+		const item = current.doc
+		if typeof(item) == "string" then
+			const lastLine = string.match(item, "[^\n]*$") :: string
+			column = if #lastLine == #item then column + columns(item) else columns(lastLine)
+			if column > width then
+				return false
+			end
+		elseif item.tag == "concat" then
+			pushParts(work, current.level, "flat", item.parts)
+		elseif item.tag == "indent" then
+			table.insert(work, makeStep(current.level + 1, "flat", item.contents))
+		elseif item.tag == "group" then
+			if item.shouldBreak then
+				-- A group that must break ends the line soon after it opens.
+				return firstLineOnly and column <= width
+			end
+			table.insert(work, makeStep(current.level, "flat", item.contents))
+		elseif item.tag == "choice" then
+			table.insert(work, makeStep(current.level, "flat", item.flat))
+		elseif item.tag == "fitting" then
+			table.insert(work, makeStep(current.level, "flat", item.states[1]))
+		elseif item.tag == "newline" then
+			if firstLineOnly then
+				return true
+			end
+			column = current.level * indentWidth
+		end
+	end
+	return true
 end
 
 -- The text rendered so far, along with the column the next character lands on.
@@ -268,6 +318,28 @@ function layoutLib.render(root: doc.Doc, options: Options?): string
 			table.insert(stack, makeStep(current.level, mode, node.contents))
 		elseif node.tag == "choice" then
 			table.insert(stack, makeStep(current.level, current.mode, branchFor(node, current.mode)))
+		elseif node.tag == "fitting" then
+			local chosen = node.states[#node.states]
+			if current.mode == "flat" then
+				chosen = node.states[1]
+			else
+				for index = 1, #node.states - 1 do
+					if
+						fitsEveryLine(
+							node.states[index],
+							current.level,
+							writer.column,
+							width,
+							indentWidth,
+							node.firstLineOnly
+						)
+					then
+						chosen = node.states[index]
+						break
+					end
+				end
+			end
+			table.insert(stack, makeStep(current.level, current.mode, chosen))
 		elseif node.tag == "suffix" then
 			table.insert(suffixes, makeStep(current.level, current.mode, node.contents))
 		elseif node.tag == "newline" then

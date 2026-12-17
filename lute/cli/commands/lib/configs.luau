@@ -74,4 +74,38 @@ function configLib.findConfiguredIgnores(command: string, startDir: string?): pa
 	return nil
 end
 
+-- Reads `lute.<command>`, each key from the nearest config that sets it, with
+-- the path of the config it came from.
+function configLib.findCommandSettings(
+	command: string,
+	startDir: string?
+): { [string]: { value: unknown, source: string } }
+	const settings = {}
+	for configPath, config in configLib.walkConfigPaths(startDir) do
+		const luteConfig = config.lute
+		if luteConfig == nil then
+			continue
+		elseif typeof(luteConfig) ~= "table" then
+			error(`{configPath}: lute must be a table`, 0)
+		end
+
+		const commandConfig = luteConfig[command]
+		if commandConfig == nil then
+			continue
+		elseif typeof(commandConfig) ~= "table" then
+			error(`{configPath}: lute.{command} must be a table`, 0)
+		end
+
+		for key, value in commandConfig do
+			if typeof(key) ~= "string" then
+				error(`{configPath}: lute.{command} keys must be strings`, 0)
+			end
+			if settings[key] == nil then
+				settings[key] = { value = value, source = configPath }
+			end
+		end
+	end
+	return settings
+end
+
 return table.freeze(configLib)

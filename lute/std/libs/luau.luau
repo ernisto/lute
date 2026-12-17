@@ -92,10 +92,16 @@ export type FormatConfig = {
 	sortRequires: boolean?,
 }
 
+--- `lute.check` of a `.config.luau`.
+export type CheckConfig = {
+	definitions: { [string]: string }?, -- name -> path of a definition file loaded before type checking
+}
+
 --- `lute` of a `.config.luau`: settings of lute's commands.
 export type LuteConfig = {
 	lint: lintTypes.LintConfig?,
 	format: FormatConfig?,
+	check: CheckConfig?,
 }
 
 --- `luau` of a `.config.luau`: the same settings as a `.luaurc`.

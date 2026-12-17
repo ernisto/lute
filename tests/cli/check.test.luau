@@ -29,6 +29,22 @@ test.suite("LuteTypeCheck", function(suite)
 		end
 	end)
 
+	suite:case("definitionFlag", function(assert)
+		local testFilePath =
+			path.format(path.join("tests", "src", "typecheck", "definitions_success", "user_code.luau"))
+		local definitionPath = path.format(path.join("tests", "src", "typecheck", "definitions", "globals.d.luau"))
+
+		assert.eq(process.run({ lutePath, "check", testFilePath }).exitcode, 1)
+		assert.eq(process.run({ lutePath, "check", "--definition", definitionPath, testFilePath }).exitcode, 0)
+		assert.eq(process.run({ lutePath, "check", `--definition={definitionPath}`, testFilePath }).exitcode, 0)
+	end)
+
+	suite:case("definitionFlagNeedsPath", function(assert)
+		local result = process.run({ lutePath, "check", "--definition" })
+		assert.eq(result.exitcode, 1)
+		assert.strContains(result.stderr, "expects a path")
+	end)
+
 	suite:case("fflags", function(assert)
 		local testFilePath = path.format(path.join("tests", "src", "staticrequires", "newsolver.luau"))
 

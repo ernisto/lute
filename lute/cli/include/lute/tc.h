@@ -10,5 +10,6 @@ int typecheck(
     const std::vector<std::string>& sourceFiles,
     LuteReporter& reporter,
     std::optional<std::string> configPath = std::nullopt,
-    std::optional<unsigned int> threadCount = std::nullopt
+    std::optional<unsigned int> threadCount = std::nullopt,
+    const std::vector<std::string>& definitionPaths = {}
 );

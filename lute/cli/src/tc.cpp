@@ -12,6 +12,7 @@
 #include "Luau/VecDeque.h"
 
 #include <algorithm>
+#include <cstring>
 #include <condition_variable>
 #include <functional>
 #include <mutex>
@@ -279,7 +280,26 @@ static int loadDefinitions(const std::vector<DefinitionEntry>& entries, Luau::Fr
     return failures;
 }
 
-static int loadTypeDefinitions(Luau::Frontend& frontend, LuteReporter& reporter, std::optional<std::string> configPathOverride)
+// `globals` for `path/to/globals.d.luau`: definition files given on the command line are named after their file.
+static std::string definitionName(const std::string& path)
+{
+    size_t slash = path.find_last_of("/\\");
+    std::string name = slash == std::string::npos ? path : path.substr(slash + 1);
+    for (const char* suffix : {".luau", ".lua", ".d"})
+    {
+        size_t length = strlen(suffix);
+        if (name.size() > length && name.compare(name.size() - length, length, suffix) == 0)
+            name.resize(name.size() - length);
+    }
+    return name;
+}
+
+static int loadTypeDefinitions(
+    Luau::Frontend& frontend,
+    LuteReporter& reporter,
+    std::optional<std::string> configPathOverride,
+    const std::vector<std::string>& definitionPaths
+)
 {
     auto definitions = findDefinitions(configPathOverride);
     if (!definitions.ok())
@@ -288,7 +308,10 @@ static int loadTypeDefinitions(Luau::Frontend& frontend, LuteReporter& reporter,
         return 1;
     }
 
-    const std::vector<DefinitionEntry>& entries = definitions.value();
+    std::vector<DefinitionEntry> entries = definitions.value();
+    for (const std::string& definitionPath : definitionPaths)
+        entries.emplace_back(definitionName(definitionPath), normalizePath(definitionPath));
+
     if (!entries.empty())
     {
         if (int defFailures = loadDefinitions(entries, frontend, reporter); defFailures > 0)
@@ -376,7 +399,8 @@ int typecheck(
     const std::vector<std::string>& sourceFilesInput,
     LuteReporter& reporter,
     std::optional<std::string> configPathOverride,
-    std::optional<unsigned int> threadCount
+    std::optional<unsigned int> threadCount,
+    const std::vector<std::string>& definitionPaths
 )
 {
     std::vector<std::string> sourceFiles = processSourceFiles(sourceFilesInput);
@@ -397,7 +421,7 @@ int typecheck(
     Luau::Frontend frontend(Luau::SolverMode::New, &fileResolver, &configResolver, frontendOptions);
 
     Luau::registerBuiltinGlobals(frontend, frontend.globals);
-    int definitionFailures = loadTypeDefinitions(frontend, reporter, configPathOverride);
+    int definitionFailures = loadTypeDefinitions(frontend, reporter, configPathOverride, definitionPaths);
     Luau::freeze(frontend.globals.globalTypes);
 
     if (definitionFailures > 0)

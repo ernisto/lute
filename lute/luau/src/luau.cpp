@@ -159,6 +159,7 @@ const luaL_Reg LuauLib::lib[] = {
     {"compile", luau::compile_luau},
     {"load", luau::load_luau},
     {"resolveModule", resolveModule_luau},
+    {"resolveConfig", resolveConfig_luau},
     {"typeofModule", luau::typeofModule_luau},
     {nullptr, nullptr},
 };

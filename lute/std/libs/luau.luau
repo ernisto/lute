@@ -68,6 +68,15 @@ function luau.resolveModule(modulepath: string, frompath: path.Pathlike): path.P
 	return luteLuau.resolveModule(modulepath, `@{frompathString}`)
 end
 
+--- The Luau configuration that applies to a file: its `.luaurc` / `.config.luau` files, merged from the root down.
+export type LuauConfig = luteLuau.LuauConfig
+
+--- Resolves the Luau configuration for the file at `filepath` by walking up its directories and merging every `.luaurc` / `.config.luau` found.
+function luau.resolveConfig(filepath: path.Pathlike): LuauConfig
+	local filepathString = if typeof(filepath) == "string" then filepath else path.format(filepath)
+	return luteLuau.resolveConfig(filepathString)
+end
+
 --- Returns all `require(...)` calls found in the file at `filePath`, with resolved absolute paths where available.
 function luau.requires(filePath: path.Pathlike): { RequireNode }
 	local filePathStr = if typeof(filePath) == "string" then filePath else path.format(filePath)

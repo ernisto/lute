@@ -112,12 +112,14 @@ test.suite("LintCompose", function(suite)
 		assert.throwsWith("rule 'noFoo' is defined by both config > team/recommended and config", function()
 			compose.compose({
 				extends = { recommended },
-				rules = { {
-					name = "noFoo",
-					lint = function()
-						return {}
-					end,
-				} },
+				rules = {
+					{
+						name = "noFoo",
+						lint = function()
+							return {}
+						end,
+					},
+				},
 			}, "config", nil)
 		end)
 	end)

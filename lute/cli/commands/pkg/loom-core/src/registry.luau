@@ -20,10 +20,9 @@ local function getTemporaryInstallDirectory(registryUrl: string, packageSource: 
 	return path.format(
 		path.join(
 			system.tmpdir(),
-			`lute-pkg-registry-{safeName}-{store.getRegistryIdentity(registryUrl)}-{process.pid()}-{temporaryDirectoryCounter}-{math.random(
-				0,
-				2147483647
-			)}`
+			`lute-pkg-registry-{safeName}-{store.getRegistryIdentity(
+				registryUrl
+			)}-{process.pid()}-{temporaryDirectoryCounter}-{math.random(0, 2147483647)}`
 		)
 	)
 end

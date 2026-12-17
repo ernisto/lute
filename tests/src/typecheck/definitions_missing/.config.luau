@@ -1,9 +1,9 @@
 return {
-    lute = {
-        check = {
-            definitions = {
-                missing = "./nonexistent.d.luau",
-            },
-        },
-    },
+	lute = {
+		check = {
+			definitions = {
+				missing = "./nonexistent.d.luau",
+			},
+		},
+	},
 }

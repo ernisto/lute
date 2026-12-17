@@ -27,7 +27,8 @@ const function lint(
 				ifStat.thenBlock,
 				commentsCount,
 				ifStat.thenKeyword.trailingTrivia,
-				if #ifStat.elseifs > 0 -- trailingToken
+				if #ifStat.elseifs
+						> 0 -- trailingToken
 					then ifStat.elseifs[1].elseIfKeyword.leadingTrivia
 					elseif ifStat.elseKeyword then ifStat.elseKeyword.leadingTrivia
 					else ifStat.endKeyword.leadingTrivia
@@ -50,7 +51,8 @@ const function lint(
 					elseIfStat.thenBlock,
 					commentsCount,
 					elseIfStat.thenKeyword.trailingTrivia,
-					if i < #ifStat.elseifs -- trailingToken
+					if i
+							< #ifStat.elseifs -- trailingToken
 						then ifStat.elseifs[i + 1].elseIfKeyword.leadingTrivia
 						elseif ifStat.elseKeyword then ifStat.elseKeyword.leadingTrivia
 						else ifStat.endKeyword.leadingTrivia

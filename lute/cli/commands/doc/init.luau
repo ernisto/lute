@@ -623,7 +623,9 @@ local function generateDocsFromMapping(mapping: Mapping): ()
 		local alias = info.alias
 
 		print(
-			`Generating docs for {tostring(absSourcePath)} with alias @{alias} to destination {tostring(destinationPath)}...`
+			`Generating docs for {tostring(absSourcePath)} with alias @{alias} to destination {tostring(
+				destinationPath
+			)}...`
 		)
 		processDirectory(absSourcePath, destinationPath, absSourcePath, alias)
 		print(`Completed generating docs for {tostring(absSourcePath)}.`)

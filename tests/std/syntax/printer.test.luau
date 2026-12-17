@@ -87,7 +87,8 @@ test.suite("SyntaxPrinter", function(suite)
 		local expected = [[type t = (...number) -> (string, ...string)]]
 
 		local stat = syntax.parseBlock("type t = () -> (string, ...string)")
-		local tp = ((stat.statements[1] :: syntaxTypes.CstStatTypeAlias).type :: syntaxTypes.CstTypeFunction).returnTypes
+		local tp =
+			((stat.statements[1] :: syntaxTypes.CstStatTypeAlias).type :: syntaxTypes.CstTypeFunction).returnTypes
 
 		checkReplacement(source, expected, function(cst)
 			return query

@@ -1,9 +1,9 @@
 return {
-    lute = {
-        check = {
-            definitions = {
-                globals = "../definitions/globals.d.luau",
-            },
-        },
-    },
+	lute = {
+		check = {
+			definitions = {
+				globals = "../definitions/globals.d.luau",
+			},
+		},
+	},
 }

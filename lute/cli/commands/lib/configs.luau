@@ -1,4 +1,3 @@
-const fs = require("@std/fs")
 const luau = require("@std/luau")
 const path = require("@std/path")
 const process = require("@std/process")
@@ -7,32 +6,24 @@ const parseIgnores = require("./parseIgnores")
 
 const configLib = {}
 
+-- Each `.config.luau` from `startDir` up to the root, nearest first, with its path.
 function configLib.walkConfigPaths(startDir: string?): () -> (string, { [any]: any })
-	local current = path.format(path.normalize(startDir or process.cwd()))
+	local current: string? = startDir or path.format(process.cwd())
 
 	return function(): (string, { [any]: any })
-		while current do
-			const candidate = path.format(path.join(current, ".config.luau"))
-
-			const parent = path.format(path.dirname(current))
-			if parent == current then
-				current = nil
-			else
-				current = parent
-			end
-
-			if fs.exists(candidate) then
-				const ok, root = pcall(luau.loadModule, candidate, nil)
-				if not ok then
-					error(`Failed to load config {candidate}: {root}`, 0)
-				elseif typeof(root) ~= "table" then
-					error(`{candidate} must return a table`, 0)
-				end
-				return candidate, root
-			end
+		if current == nil then
+			return nil :: any, nil :: any
+		end
+		const config, configPath = luau.loadConfig(current)
+		if config == nil or configPath == nil then
+			current = nil
+			return nil :: any, nil :: any
 		end
 
-		return nil :: any, nil :: any
+		const dir = path.dirname(configPath)
+		const parent = path.dirname(dir)
+		current = if path.format(parent) == path.format(dir) then nil else path.format(parent)
+		return path.format(configPath), config :: any
 	end
 end
 

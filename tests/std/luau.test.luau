@@ -370,3 +370,40 @@ test.suite("LuauResolveConfigSuite", function(suite)
 		assert.eq(config.lintErrors, false)
 	end)
 end)
+
+test.suite("LuauLoadConfigSuite", function(suite)
+	suite:case("loadConfigFindsNearestInParents", function(assert)
+		local dir = makeDir("loadconfig_nested")
+		local child = makeDir("loadconfig_nested/child/deeper")
+		fs.writeStringToFile(
+			path.format(path.join(dir, ".config.luau")),
+			"return { lute = { format = { columnWidth = 80 } }, custom = { answer = 42 } }"
+		)
+
+		local config, configPath = luau.loadConfig(child)
+		assert.neq(config, nil)
+		assert.eq(path.format(configPath :: path.Path), path.format(path.join(dir, ".config.luau")))
+		local lute = (config :: luau.Config).lute :: luau.LuteConfig
+		assert.eq((lute.format :: luau.FormatConfig).columnWidth, 80)
+		assert.eq((config :: any).custom.answer, 42)
+	end)
+
+	suite:case("loadConfigPrefersTheNearest", function(assert)
+		local dir = makeDir("loadconfig_nearest")
+		local child = makeDir("loadconfig_nearest/child")
+		fs.writeStringToFile(path.format(path.join(dir, ".config.luau")), "return { which = 'outer' }")
+		fs.writeStringToFile(path.format(path.join(child, ".config.luau")), "return { which = 'inner' }")
+
+		local config = luau.loadConfig(child)
+		assert.eq((config :: any).which, "inner")
+	end)
+
+	suite:case("loadConfigRejectsNonTables", function(assert)
+		local dir = makeDir("loadconfig_nontable")
+		fs.writeStringToFile(path.format(path.join(dir, ".config.luau")), "return 1")
+
+		local ok, err = pcall(luau.loadConfig, dir)
+		assert.eq(ok, false)
+		assert.neq(string.find(tostring(err), "must return a table", 1, true), nil)
+	end)
+end)

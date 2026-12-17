@@ -82,6 +82,7 @@ private:
     Luau::VecDeque<std::string> chunks;
     ResumeToken pendingRead;
 
+    bool raw = false;
     bool reading = false;
     bool eof = false;
     bool closeRequested = false;
@@ -120,6 +121,7 @@ std::shared_ptr<TTYHandle> TTYHandle::create(lua_State* L, int fd, const OpenOpt
             handle->close();
             luaL_errorL(L, "uv_tty_set_mode failed: %s", uv_strerror(rc));
         }
+        handle->raw = true;
     }
 
     handle->installWindowChangeHandler();
@@ -172,6 +174,9 @@ void TTYHandle::close()
 
     windowChangeHandler.reset();
     listener.reset();
+
+    if (raw)
+        uv_tty_reset_mode();
 
     if (stream && !stream->isClosed())
     {

@@ -11,3 +11,4 @@ constexpr int kUVFileTag = 121;
 constexpr int kSignalHandleTag = 120;
 constexpr int kTargetTag = 119;
 constexpr int kIncrementalHasherTag = 118;
+constexpr int kTtyHandleTag = 117;

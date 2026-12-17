@@ -272,6 +272,7 @@ add_subdirectory(lute/time)
 add_subdirectory(lute/io)
 add_subdirectory(lute/syntax)
 add_subdirectory(lute/debug)
+add_subdirectory(lute/tty)
 
 # executables
 add_subdirectory(lute/cli)

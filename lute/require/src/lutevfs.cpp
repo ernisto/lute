@@ -14,6 +14,7 @@
 #include "lute/system.h"
 #include "lute/task.h"
 #include "lute/time.h"
+#include "lute/tty.h"
 #include "lute/vm.h"
 
 #include "Luau/DenseHash.h"
@@ -40,6 +41,7 @@ const Luau::DenseHashMap<std::string, lua_CFunction> kLuteModules = []()
     map["@lute/time.luau"] = luteopen_time;
     map["@lute/vm.luau"] = luteopen_vm;
     map["@lute/debugger.luau"] = luteopen_debugger;
+    map["@lute/tty.luau"] = luteopen_tty;
     return map;
 }();
 

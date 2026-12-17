@@ -25,8 +25,8 @@ jobs:
     steps:
       - name: Validate CI status
         id: check
-        # The fork releases without waiting on CI (macOS runners are often unavailable there).
-        if: ${{ inputs.branch != 'fork' }}
+        # A release started by hand skips the CI check; scheduled ones still wait on CI.
+        if: ${{ github.event_name != 'workflow_dispatch' }}
         run: |
           LAST_STATUS=$(curl -s -H "Authorization: Bearer ${{ secrets.GITHUB_TOKEN }}" \
             "https://api.github.com/repos/${{ github.repository }}/actions/workflows/ci.yml/runs?branch=${{ inputs.branch }}&status=completed&per_page=1" \

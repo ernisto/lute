@@ -1,7 +1,7 @@
 return {
-    lute = {
-        check = {
-            definitions = {},
-        },
-    },
+	lute = {
+		check = {
+			definitions = {},
+		},
+	},
 }

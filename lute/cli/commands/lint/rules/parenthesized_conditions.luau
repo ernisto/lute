@@ -15,44 +15,42 @@ local function lint(
 ): { lintTypes.LintViolation }
 	local violations: { lintTypes.LintViolation } = {}
 
-	query
-		.findAllFromRoot(cst, function(node: syntax.CstNode): (syntax.CstExprIfElse | syntax.CstStatIf)?
-			if (node.kind == "expr" or node.kind == "stat") and node.tag == "conditional" then
-				return node
-			end
-			return nil
-		end)
-		:forEach(function(ifStat)
-			if ifStat.condition.tag == "group" then
+	query.findAllFromRoot(cst, function(node: syntax.CstNode): (syntax.CstExprIfElse | syntax.CstStatIf)?
+		if (node.kind == "expr" or node.kind == "stat") and node.tag == "conditional" then
+			return node
+		end
+		return nil
+	end):forEach(function(ifStat)
+		if ifStat.condition.tag == "group" then
+			table.insert(violations, {
+				lintname = name,
+				location = ifStat.condition.location,
+				message = message,
+				severity = "info" :: "info", -- LUAUFIX cast needed because severity isn't inferred as a singleton
+				sourcepath = sourcepath,
+				suggestedfix = {
+					fix = syntaxPrinter.printNode(ifStat.condition.expression),
+				},
+				target = target,
+			})
+		end
+
+		for _, elseIfStat in ifStat.elseifs do
+			if elseIfStat.condition.tag == "group" then
 				table.insert(violations, {
 					lintname = name,
-					location = ifStat.condition.location,
+					location = elseIfStat.condition.location,
 					message = message,
 					severity = "info" :: "info", -- LUAUFIX cast needed because severity isn't inferred as a singleton
 					sourcepath = sourcepath,
 					suggestedfix = {
-						fix = syntaxPrinter.printNode(ifStat.condition.expression),
+						fix = syntaxPrinter.printNode(elseIfStat.condition.expression),
 					},
 					target = target,
 				})
 			end
-
-			for _, elseIfStat in ifStat.elseifs do
-				if elseIfStat.condition.tag == "group" then
-					table.insert(violations, {
-						lintname = name,
-						location = elseIfStat.condition.location,
-						message = message,
-						severity = "info" :: "info", -- LUAUFIX cast needed because severity isn't inferred as a singleton
-						sourcepath = sourcepath,
-						suggestedfix = {
-							fix = syntaxPrinter.printNode(elseIfStat.condition.expression),
-						},
-						target = target,
-					})
-				end
-			end
-		end)
+		end
+	end)
 
 	query
 		.findAllFromRoot(cst, function(node: syntax.CstNode): (syntax.CstStatWhile | syntax.CstStatRepeat)?

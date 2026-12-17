@@ -313,12 +313,12 @@ function lintCore.lintString(
 		end
 	end
 
-	table.sort(
-		violations,
-		function(a: types.LintViolation, b: types.LintViolation) -- LUAUFIX: bidirectional inference should mean that annotations on a and b aren't needed
-			return a.location < b.location
-		end
-	)
+	table.sort(violations, function(
+		a: types.LintViolation,
+		b: types.LintViolation
+	) -- LUAUFIX: bidirectional inference should mean that annotations on a and b aren't needed
+		return a.location < b.location
+	end)
 
 	return violations, failed
 end
@@ -455,12 +455,7 @@ function lintCore.initialize(
 	noDefaults: boolean,
 	rulePath: string?,
 	VERBOSE: boolean
-): (
-	{ types.LintRule },
-	internalTypes.GlobalRuleConfigData,
-	parseIgnores.GitignoreData,
-	{ string }
-)
+): ({ types.LintRule }, internalTypes.GlobalRuleConfigData, parseIgnores.GitignoreData, { string })
 	if passedConfigVal and fs.type(passedConfigVal) ~= "file" then
 		print(`Error: Configuration path must point to a file, not {fs.type(passedConfigVal)}`)
 		process.exit(1)

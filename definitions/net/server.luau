@@ -11,11 +11,13 @@ export type ReceivedRequest = {
 }
 
 --- A response that can be returned from a server handler: a plain string body, or a table with status, body, and headers.
-export type ServerResponse = string | {
-	status: number?,
-	body: string?,
-	headers: { [string]: string }?,
-}
+export type ServerResponse =
+	string
+	| {
+		status: number?,
+		body: string?,
+		headers: { [string]: string }?,
+	}
 
 --- A server-side WebSocket connection handle.
 export type ServerWebSocket = {

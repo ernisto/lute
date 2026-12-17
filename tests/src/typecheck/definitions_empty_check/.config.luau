@@ -1,5 +1,5 @@
 return {
-    lute = {
-        check = {},
-    },
+	lute = {
+		check = {},
+	},
 }

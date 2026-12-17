@@ -1020,7 +1020,12 @@ const function deserialize(input: string): { [string]: TomlValue }
 	local parseArray: () -> { TomlValue }
 	local parseInlineTable: () -> { [string]: TomlValue }
 	local parseKey: () -> { string }
-	local setNestedKey: (tbl: { [string]: TomlValue }, parts: { string }, value: TomlValue, fromDottedKey: boolean) -> ()
+	local setNestedKey: (
+		tbl: { [string]: TomlValue },
+		parts: { string },
+		value: TomlValue,
+		fromDottedKey: boolean
+	) -> ()
 
 	-- maps first byte of a value to its parser; digit range handled separately below
 	const valueDispatch: { [number]: () -> TomlValue } = table.freeze({

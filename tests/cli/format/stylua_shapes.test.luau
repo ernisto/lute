@@ -50,15 +50,12 @@ test.suite("StyluaShapes", function(suite)
 	-- The non-hug shape, for comparison: softlines inside the parens make the
 	-- parens break too. Both shapes are reachable, so the lowering picks.
 	suite:case("expands the parens when the lowering asks for it", function(assert)
-		const expanded = doc.group(
-			doc.concat({
-				"print(",
-				doc.indent(doc.concat({ doc.softline, tableDoc({ "bar" }) })),
-				doc.softline,
-				")",
-			}),
-			{ shouldBreak = true }
-		)
+		const expanded = doc.group(doc.concat({
+			"print(",
+			doc.indent(doc.concat({ doc.softline, tableDoc({ "bar" }) })),
+			doc.softline,
+			")",
+		}), { shouldBreak = true })
 		assert.eq(layout.render(expanded, OPTS), "print(\n\t{ bar }\n)")
 	end)
 

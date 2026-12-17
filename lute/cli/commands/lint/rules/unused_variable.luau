@@ -62,8 +62,7 @@ local function unusedLocals(block: syntax.CstStatBlock, writeOnlyAPIs: smallTrie
 		wasLiteralLocal: { [syntax.CstLocal]: boolean },
 		insideMethodContext: boolean,
 		inLValueContext: boolean,
-	} =
-		visitorLib.create() :: any
+	} = visitorLib.create() :: any
 	visitor.unusedLocals = {}
 	visitor.scopes = {}
 	visitor.ignoreReferences = {}

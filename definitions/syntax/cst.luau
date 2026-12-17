@@ -63,10 +63,7 @@ type CstPunctuatedMT<T, Separator = ","> = {
 
 --- A punctuated sequence of items (e.g., function parameters, arguments, type parameters) with separators (e.g., commas).
 --- The `__iter` metamethod modifies generalized iteration so that only nodes are iterated over
-export type CstPunctuated<T, Separator = ","> = setmetatable<
-	CstPunctuatedData<T, Separator>,
-	CstPunctuatedMT<T, Separator>
->
+export type CstPunctuated<T, Separator = ","> = setmetatable<CstPunctuatedData<T, Separator>, CstPunctuatedMT<T, Separator>>
 
 --- A local variable binding site in the CST.
 export type CstLocal = {
@@ -681,8 +678,12 @@ export type CstTypeGroup = {
 }
 
 --- An optional type annotation node (e.g., `T?`).
-export type CstTypeOptional =
-	{ read location: Span, read kind: "type", read tag: "optional", read token: CstToken<"?"> }
+export type CstTypeOptional = {
+	read location: Span,
+	read kind: "type",
+	read tag: "optional",
+	read token: CstToken<"?">,
+}
 
 --- A union type annotation node (e.g., `A | B`).
 export type CstTypeUnion = {

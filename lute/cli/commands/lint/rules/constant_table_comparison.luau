@@ -33,35 +33,29 @@ local function lint(
 		:filter(function(bin)
 			return isTableLiteral(bin.rhsOperand) or isTableLiteral(bin.lhsOperand)
 		end)
-		:mapToArray(
-			function(
-				bin: syntax.CstExprBinary
-			): lintTypes.LintViolation -- LUAUFIX: Bidirectional inference of generics should let us not need this annotation
-				local suggestedFix: string? = nil
+		:mapToArray(function(bin: syntax.CstExprBinary): lintTypes.LintViolation -- LUAUFIX: Bidirectional inference of generics should let us not need this annotation
+			local suggestedFix: string? = nil
 
-				if isEmptyTableLiteral(bin.lhsOperand) then
-					suggestedFix =
-						`next({stringext.trim(syntaxPrinter.printNode(bin.rhsOperand))}) {bin.operator.text} nil`
-				elseif isEmptyTableLiteral(bin.rhsOperand) then
-					suggestedFix =
-						`next({stringext.trim(syntaxPrinter.printNode(bin.lhsOperand))}) {bin.operator.text} nil`
-				end
-
-				return {
-					lintname = name,
-					location = bin.location,
-					message = message,
-					severity = "warning",
-					sourcepath = sourcepath,
-					suggestedfix = if suggestedFix ~= nil
-						then {
-							fix = suggestedFix,
-						}
-						else nil,
-					target = target,
-				}
+			if isEmptyTableLiteral(bin.lhsOperand) then
+				suggestedFix = `next({stringext.trim(syntaxPrinter.printNode(bin.rhsOperand))}) {bin.operator.text} nil`
+			elseif isEmptyTableLiteral(bin.rhsOperand) then
+				suggestedFix = `next({stringext.trim(syntaxPrinter.printNode(bin.lhsOperand))}) {bin.operator.text} nil`
 			end
-		)
+
+			return {
+				lintname = name,
+				location = bin.location,
+				message = message,
+				severity = "warning",
+				sourcepath = sourcepath,
+				suggestedfix = if suggestedFix ~= nil
+					then {
+						fix = suggestedFix,
+					}
+					else nil,
+				target = target,
+			}
+		end)
 end
 
 local rule: lintTypes.LintRule = {

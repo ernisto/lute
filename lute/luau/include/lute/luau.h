@@ -10,6 +10,8 @@
 LUTE_API int luaopen_luau(lua_State* L);
 // open the library as a table on top of the stack
 LUTE_API int luteopen_luau(lua_State* L);
+// open `@lute/luau/config` as a table on top of the stack
+LUTE_API int luteopen_luau_config(lua_State* L);
 
 struct LuauLib : LuteLibrary<LuauLib>
 {

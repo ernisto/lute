@@ -7,6 +7,7 @@ target_sources(Lute.Luau PRIVATE
     include/lute/resolvemodule.h
     include/lute/type.h
 
+    src/config.cpp
     src/configresolver.cpp
     src/luau.cpp
     src/tcmoduleresolver.cpp

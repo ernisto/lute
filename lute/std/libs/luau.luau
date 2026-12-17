@@ -8,9 +8,8 @@ local luteLuau = require("@lute/luau")
 local parser = require("@lute/syntax/parser")
 
 local fs = require("@lute/fs")
-local lintTypes = require("@std/commands/lint/types")
+local luteConfig = require("@lute/luau/config")
 local path = require("@std/path")
-local process = require("@std/process")
 local query = require("@std/syntax/query")
 local utils = require("@std/syntax/utils")
 local printer = require("@std/syntax/printer")
@@ -79,69 +78,22 @@ function luau.resolveConfig(filepath: path.Pathlike): LuauConfig
 	return luteLuau.resolveConfig(filepathString)
 end
 
---- `lute.format` of a `.config.luau`: formatting settings, named as in StyLua.
-export type FormatConfig = {
-	ignores: { string }?, -- globs of paths `lute format` skips
-	columnWidth: number?,
-	indentWidth: number?,
-	indentType: ("Tabs" | "Spaces")?,
-	lineEndings: ("Unix" | "Windows")?,
-	quoteStyle: ("AutoPreferDouble" | "AutoPreferSingle" | "ForceDouble" | "ForceSingle")?,
-	callParentheses: ("Always" | "NoSingleString" | "NoSingleTable" | "None" | "Input")?,
-	collapseSimpleStatement: ("Never" | "FunctionOnly" | "ConditionalOnly" | "Always")?,
-	sortRequires: boolean?,
-}
-
---- `lute.check` of a `.config.luau`.
-export type CheckConfig = {
-	definitions: { [string]: string }?, -- name -> path of a definition file loaded before type checking
-}
-
---- `lute` of a `.config.luau`: settings of lute's commands.
-export type LuteConfig = {
-	lint: lintTypes.LintConfig?,
-	format: FormatConfig?,
-	check: CheckConfig?,
-}
-
---- `luau` of a `.config.luau`: the same settings as a `.luaurc`.
-export type LuauSettings = {
-	languagemode: ("strict" | "nonstrict" | "nocheck")?,
-	lint: { [string]: boolean }?,
-	linterrors: boolean?,
-	typeerrors: boolean?,
-	globals: { string }?,
-	aliases: { [string]: string }?,
-}
-
---- A `.config.luau`, evaluated. Tools may add sections of their own; intersect this type to name them.
-export type Config = {
-	luau: LuauSettings?,
-	lute: LuteConfig?,
-}
+--- A `.config.luau`, evaluated; see `@lute/luau/config` for its sections.
+export type Config = luteConfig.Config
+export type LuauSettings = luteConfig.LuauSettings
+export type LuteConfig = luteConfig.LuteConfig
+export type LintConfig = luteConfig.LintConfig
+export type LintRuleConfig = luteConfig.LintRuleConfig
+export type LintOverride = luteConfig.LintOverride
+export type FormatConfig = luteConfig.FormatConfig
+export type CheckConfig = luteConfig.CheckConfig
 
 --- Evaluates the nearest `.config.luau`, looking in `directory` (default: the current directory) and then each
 --- parent, and returns it with its path; nothing when no directory up to the root has one.
 function luau.loadConfig(directory: path.Pathlike?): (Config?, path.Path?)
-	local current = path.normalize(directory or process.cwd())
-	while true do
-		local candidate = path.join(current, ".config.luau")
-		if fs.exists(path.format(candidate)) then
-			local ok, config = pcall(luau.loadModule, candidate, nil)
-			if not ok then
-				error(`Failed to load config {path.format(candidate)}: {config}`, 0)
-			elseif typeof(config) ~= "table" then
-				error(`{path.format(candidate)} must return a table`, 0)
-			end
-			return config, candidate
-		end
-
-		local parent = path.dirname(current)
-		if path.format(parent) == path.format(current) then
-			return nil, nil
-		end
-		current = parent
-	end
+	local dir = if directory == nil or typeof(directory) == "string" then directory else path.format(directory)
+	local config, configPath = luteConfig.load(dir)
+	return config, if configPath then path.parse(configPath) else nil
 end
 
 --- Returns all `require(...)` calls found in the file at `filePath`, with resolved absolute paths where available.

@@ -3,10 +3,33 @@ local parseIgnores = require("../lib/parseIgnores")
 local path = require("@std/path")
 local syntax = require("@std/syntax")
 
-export type RuleConfig = types.RuleConfig
-export type LintConfigData = types.LintConfigData
-export type LintConfigOverride = types.LintConfigOverride
-export type LintConfigOverrides = types.LintConfigOverrides
+export type RuleConfig = {
+	ignores: { string }?,
+	severity: types.severity?,
+	off: boolean?, -- false re-enables a rule an earlier config turned off
+	options: types.RuleOptions?,
+	suppressible: boolean?, -- false makes suppression comments not apply to the rule
+}
+
+export type LintConfigData = {
+	name: string?, -- identifies this config in errors
+	-- configs applied before this one, in order: a config table (usually from require) or a require-style path
+	extends: { string | LintConfigData }?,
+	rules: { types.LintRule }?, -- rule implementations, e.g. require("./rules/noFoo")
+	ignores: { string }?, -- globs/paths to ignore as we walk lintee files
+	globals: types.GlobalsConfig?, -- globals to pass down to all rules via context
+	rulepaths: { path.Pathlike }?, -- paths to local rules to use
+	ruleconfigs: {
+		[string]: RuleConfig?,
+	}?,
+}
+
+export type LintConfigOverride = {
+	paths: { string },
+	overrides: { LintConfigOverride }?, -- apply only to files that also match this override's paths
+} & LintConfigData
+
+export type LintConfigOverrides = { LintConfigOverride }
 
 export type ResolvedFileConfig = RuleConfigData & {
 	ignoreData: parseIgnores.GitignoreData?,
@@ -23,7 +46,7 @@ export type ResolvedOverride = RuleConfigData & {
 	rules: { types.LintRule },
 }
 
-export type LintConfig = types.LintConfig
+export type LintConfig = LintConfigData & { overrides: LintConfigOverrides? }
 
 -- A config with everything it extends applied, so its list and table fields are always present
 export type ComposedConfig = {

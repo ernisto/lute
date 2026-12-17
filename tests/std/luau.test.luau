@@ -404,6 +404,17 @@ test.suite("LuauLoadConfigSuite", function(suite)
 
 		local ok, err = pcall(luau.loadConfig, dir)
 		assert.eq(ok, false)
-		assert.neq(string.find(tostring(err), "must return a table", 1, true), nil)
+		assert.neq(string.find(tostring(err), "did not return a table", 1, true), nil)
+	end)
+end)
+
+test.suite("LuauLoadConfigSandboxSuite", function(suite)
+	suite:case("loadConfigRejectsFunctions", function(assert)
+		local dir = makeDir("loadconfig_function")
+		fs.writeStringToFile(path.format(path.join(dir, ".config.luau")), "return { run = function() end }")
+
+		local ok, err = pcall(luau.loadConfig, dir)
+		assert.eq(ok, false)
+		assert.neq(string.find(tostring(err), ".config.luau", 1, true), nil)
 	end)
 end)

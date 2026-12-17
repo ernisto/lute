@@ -8,6 +8,7 @@ local luteLuau = require("@lute/luau")
 local parser = require("@lute/syntax/parser")
 
 local fs = require("@lute/fs")
+local luteConfig = require("@lute/luau/config")
 local path = require("@std/path")
 local query = require("@std/syntax/query")
 local utils = require("@std/syntax/utils")
@@ -66,6 +67,33 @@ end
 function luau.resolveModule(modulepath: string, frompath: path.Pathlike): path.Pathlike
 	local frompathString = if typeof(frompath) == "string" then frompath else path.format(frompath)
 	return luteLuau.resolveModule(modulepath, `@{frompathString}`)
+end
+
+--- The Luau configuration that applies to a file: its `.luaurc` / `.config.luau` files, merged from the root down.
+export type LuauConfig = luteLuau.LuauConfig
+
+--- Resolves the Luau configuration for the file at `filepath` by walking up its directories and merging every `.luaurc` / `.config.luau` found.
+function luau.resolveConfig(filepath: path.Pathlike): LuauConfig
+	local filepathString = if typeof(filepath) == "string" then filepath else path.format(filepath)
+	return luteLuau.resolveConfig(filepathString)
+end
+
+--- A `.config.luau`, evaluated; see `@lute/luau/config` for its sections.
+export type Config = luteConfig.Config
+export type LuauSettings = luteConfig.LuauSettings
+export type LuteConfig = luteConfig.LuteConfig
+export type LintConfig = luteConfig.LintConfig
+export type LintRuleConfig = luteConfig.LintRuleConfig
+export type LintOverride = luteConfig.LintOverride
+export type FormatConfig = luteConfig.FormatConfig
+export type CheckConfig = luteConfig.CheckConfig
+
+--- Evaluates the nearest `.config.luau`, looking in `directory` (default: the current directory) and then each
+--- parent, and returns it with its path; nothing when no directory up to the root has one.
+function luau.loadConfig(directory: path.Pathlike?): (Config?, path.Path?)
+	local dir = if directory == nil or typeof(directory) == "string" then directory else path.format(directory)
+	local config, configPath = luteConfig.load(dir)
+	return config, if configPath then path.parse(configPath) else nil
 end
 
 --- Returns all `require(...)` calls found in the file at `filePath`, with resolved absolute paths where available.

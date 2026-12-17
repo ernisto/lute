@@ -298,3 +298,123 @@ test.suite("LuauRequiresSuite", function(suite)
 		assert.neq(results[1].requireExpr, nil)
 	end)
 end)
+
+local function makeDir(name: string): string
+	local dir = path.format(path.join(tmpDir, name))
+	fs.createDirectory(dir, { makeParents = true })
+	return dir
+end
+
+test.suite("LuauResolveConfigSuite", function(suite)
+	suite:case("resolveConfigReadsLuaurc", function(assert)
+		local dir = makeDir("resolveconfig_luaurc")
+		fs.writeStringToFile(
+			path.format(path.join(dir, ".luaurc")),
+			'{"languageMode": "strict", "aliases": {"root": "./src"}}'
+		)
+
+		local config = luau.resolveConfig(path.join(dir, "test.luau"))
+		assert.eq(config.languageMode, "strict")
+		assert.eq(config.aliases.root.value, "./src")
+		assert.eq(config.aliases.root.originalCase, "root")
+		assert.eq(config.typeErrors, true)
+		assert.eq(config.lintErrors, false)
+		assert.eq(config.configErrors, nil)
+	end)
+
+	suite:case("resolveConfigReadsConfigLuau", function(assert)
+		local dir = makeDir("resolveconfig_configluau")
+		fs.writeStringToFile(
+			path.format(path.join(dir, ".config.luau")),
+			'return { luau = { languagemode = "strict", aliases = { lib = "./lib" } } }'
+		)
+
+		local config = luau.resolveConfig(path.join(dir, "test.luau"))
+		assert.eq(config.languageMode, "strict")
+		assert.eq(config.aliases.lib.value, "./lib")
+	end)
+
+	suite:case("resolveConfigMergesParents", function(assert)
+		local dir = makeDir("resolveconfig_nested")
+		local child = makeDir("resolveconfig_nested/child")
+		fs.writeStringToFile(
+			path.format(path.join(dir, ".luaurc")),
+			'{"languageMode": "strict", "aliases": {"a": "./a"}}'
+		)
+		fs.writeStringToFile(path.format(path.join(child, ".luaurc")), '{"aliases": {"b": "./b"}}')
+
+		local config = luau.resolveConfig(path.join(child, "test.luau"))
+		assert.eq(config.languageMode, "strict")
+		assert.eq(config.aliases.a.value, "./a")
+		assert.eq(config.aliases.b.value, "./b")
+	end)
+
+	suite:case("resolveConfigReportsErrors", function(assert)
+		local dir = makeDir("resolveconfig_invalid")
+		fs.writeStringToFile(path.format(path.join(dir, ".luaurc")), "{ not json")
+
+		local config = luau.resolveConfig(path.join(dir, "test.luau"))
+		local errors = config.configErrors
+		assert.neq(errors, nil)
+		if errors then
+			assert.eq(#errors, 1)
+		end
+	end)
+
+	suite:case("resolveConfigDefaultsToNonstrict", function(assert)
+		local dir = makeDir("resolveconfig_default")
+
+		local config = luau.resolveConfig(path.join(dir, "test.luau"))
+		assert.eq(config.languageMode, "nonstrict")
+		assert.eq(config.typeErrors, true)
+		assert.eq(config.lintErrors, false)
+	end)
+end)
+
+test.suite("LuauLoadConfigSuite", function(suite)
+	suite:case("loadConfigFindsNearestInParents", function(assert)
+		local dir = makeDir("loadconfig_nested")
+		local child = makeDir("loadconfig_nested/child/deeper")
+		fs.writeStringToFile(
+			path.format(path.join(dir, ".config.luau")),
+			"return { lute = { format = { columnWidth = 80 } }, custom = { answer = 42 } }"
+		)
+
+		local config, configPath = luau.loadConfig(child)
+		assert.neq(config, nil)
+		assert.eq(path.format(configPath :: path.Path), path.format(path.join(dir, ".config.luau")))
+		local lute = (config :: luau.Config).lute :: luau.LuteConfig
+		assert.eq((lute.format :: luau.FormatConfig).columnWidth, 80)
+		assert.eq((config :: any).custom.answer, 42)
+	end)
+
+	suite:case("loadConfigPrefersTheNearest", function(assert)
+		local dir = makeDir("loadconfig_nearest")
+		local child = makeDir("loadconfig_nearest/child")
+		fs.writeStringToFile(path.format(path.join(dir, ".config.luau")), "return { which = 'outer' }")
+		fs.writeStringToFile(path.format(path.join(child, ".config.luau")), "return { which = 'inner' }")
+
+		local config = luau.loadConfig(child)
+		assert.eq((config :: any).which, "inner")
+	end)
+
+	suite:case("loadConfigRejectsNonTables", function(assert)
+		local dir = makeDir("loadconfig_nontable")
+		fs.writeStringToFile(path.format(path.join(dir, ".config.luau")), "return 1")
+
+		local ok, err = pcall(luau.loadConfig, dir)
+		assert.eq(ok, false)
+		assert.neq(string.find(tostring(err), "did not return a table", 1, true), nil)
+	end)
+end)
+
+test.suite("LuauLoadConfigSandboxSuite", function(suite)
+	suite:case("loadConfigRejectsFunctions", function(assert)
+		local dir = makeDir("loadconfig_function")
+		fs.writeStringToFile(path.format(path.join(dir, ".config.luau")), "return { run = function() end }")
+
+		local ok, err = pcall(luau.loadConfig, dir)
+		assert.eq(ok, false)
+		assert.neq(string.find(tostring(err), ".config.luau", 1, true), nil)
+	end)
+end)

@@ -21,3 +21,7 @@ struct LuteConfigResolver : Luau::ConfigResolver
 };
 
 } // namespace Luau
+
+struct lua_State;
+
+int resolveConfig_luau(lua_State* L);

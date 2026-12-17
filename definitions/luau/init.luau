@@ -20,6 +20,32 @@ function luau.resolveModule(path: string, fromchunkname: string): string
 	error("not implemented")
 end
 
+export type AliasInfo = {
+	read value: string,
+	read originalCase: string,
+}
+
+export type ConfigError = {
+	read path: string,
+	read message: string,
+}
+
+export type LuauConfig = {
+	read languageMode: "strict" | "nonstrict" | "nocheck" | "definition",
+	read aliases: { [string]: AliasInfo },
+	read lintErrors: boolean,
+	read typeErrors: boolean,
+	read globals: { string },
+	read enabledLint: { [string]: boolean },
+	read fatalLint: { [string]: boolean },
+	read configErrors: { ConfigError }?,
+}
+
+--- Resolves the Luau configuration for the file at `path`, merging every `.luaurc` / `.config.luau` from the root down.
+function luau.resolveConfig(path: string): LuauConfig
+	error("not implemented")
+end
+
 --- A resolved Luau type, as returned by `typeofModule`.
 export type Type = {
 	tag: "nil"

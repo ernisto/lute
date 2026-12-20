@@ -2,6 +2,7 @@
 
 #include <cstddef>
 #include <memory>
+#include <thread>
 #include <vector>
 
 #include "ffi.h"
@@ -81,6 +82,32 @@ private:
     /// storage for return value during a call
     std::unique_ptr<ffi_arg[]> returnValue;
 };
+
+/// A Luau function exposed to C through a libffi closure.
+class LuaClosure
+{
+public:
+    LuaClosure(lua_State* L, int functionRef, FunctionInfo functionInfo);
+    ~LuaClosure();
+
+    LuaClosure(const LuaClosure&) = delete;
+    LuaClosure& operator=(const LuaClosure&) = delete;
+
+    /// Creates the C entry point in `code`. Raises a Luau error on failure.
+    void prepare(lua_State* L);
+
+    /// State the function is referenced from, and run on when C calls it outside an FFI call.
+    lua_State* L;
+    int functionRef;
+    FunctionInfo functionInfo;
+    std::thread::id thread;
+
+    ffi_cif cif;
+    ffi_closure* closure = nullptr;
+    void* code = nullptr;
+};
+
+int newCClosure(lua_State* L);
 
 class CFunctionType : public CType
 {

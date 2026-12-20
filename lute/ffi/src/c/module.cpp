@@ -20,6 +20,7 @@ const luaL_Reg cffiLib[] = {
     {"load", ffi::cffi::loadLibrary},
     {"struct", ffi::cffi::newCStruct},
     {"const", ffi::cffi::newCConstant},
+    {"closure", ffi::cffi::newCClosure},
     {NULL, NULL}
 };
 
@@ -59,7 +60,32 @@ static void openTypes(lua_State* L)
         lua_setuserdatametatable(L, kCTypeTag);
     }
 
+    {
+        luaL_newmetatable(L, "cclosure");
+
+        // calling a closure from Luau calls its Luau function directly
+        lua_pushcfunction(
+            L,
+            [](lua_State* L) -> int
+            {
+                auto* closure = static_cast<LuaClosure*>(lua_touserdatatagged(L, 1, kCClosureTag));
+                lua_getref(L, closure->functionRef);
+                lua_replace(L, 1);
+                lua_call(L, lua_gettop(L) - 1, LUA_MULTRET);
+                return lua_gettop(L);
+            },
+            "cclosure.__call"
+        );
+        lua_setfield(L, -2, "__call");
+
+        lua_pushstring(L, "cclosure");
+        lua_setfield(L, -2, "__type");
+
+        lua_setuserdatametatable(L, kCClosureTag);
+    }
+
     lua_setuserdatadtor(L, kCTypeTag, dtor_userdata<CType>);
+    lua_setuserdatadtor(L, kCClosureTag, dtor_userdata<LuaClosure>);
     lua_setuserdatadtor(L, kCFunctionTag, dtor_userdata<CFunction>);
 }
 } // namespace ffi::cffi

@@ -16,7 +16,7 @@ target_sources(Lute.FFI PRIVATE
     src/c/types/structs.h
     src/c/types/constants.h
 
-    src/c/ctype.h
+    src/c/ctypes.h
     src/c/callstate.h
     src/c/library.h
 

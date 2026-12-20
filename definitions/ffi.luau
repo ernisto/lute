@@ -91,6 +91,9 @@ local ffi = {
 		int16 = {} :: CType<number>,
 		uint32 = {} :: CType<number>,
 		int32 = {} :: CType<number>,
+		-- passed as a number or an 8-byte buffer, returned as an 8-byte buffer
+		uint64 = {} :: CType<buffer>,
+		int64 = {} :: CType<buffer>,
 
 		float = {} :: CType<number>,
 		double = {} :: CType<number>,

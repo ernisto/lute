@@ -12,6 +12,8 @@ local lib = c.load(libraryPath, {
 	uppercase_in_place = c.fn(c.void)(c.pointer),
 	store_callback = c.fn(c.void)(intCallback),
 	call_stored_callback = c.fn(c.int)(c.int),
+	add_int64 = c.fn(c.int64)(c.int64, c.int64),
+	max_uint64 = c.fn(c.uint64)(),
 })
 
 local function expectError(expected: string, f: (...any) -> ...any, ...: any)
@@ -72,3 +74,24 @@ local voidCallback = c.closure(c.fn(c.void)(c.int), function() end)
 expectError("does not match", lib.store_callback, voidCallback)
 
 lib.store_callback(nil)
+
+-- 64-bit integers: numbers or 8-byte buffers in, 8-byte buffers out
+local function int64Value(b: buffer): number
+	return buffer.readi32(b, 4) * 2 ^ 32 + buffer.readu32(b, 0)
+end
+
+local sum = lib.add_int64(2 ^ 40, -1)
+assert(buffer.len(sum) == 8)
+assert(int64Value(sum) == 2 ^ 40 - 1)
+
+local big = buffer.create(8)
+buffer.writeu32(big, 0, 0xFFFFFFFF)
+buffer.writeu32(big, 4, 0x7FFFFFFF) -- 2^63 - 1, not exact as a number
+local back = lib.add_int64(big, 0)
+assert(buffer.readu32(back, 0) == 0xFFFFFFFF and buffer.readu32(back, 4) == 0x7FFFFFFF)
+
+local max = lib.max_uint64()
+assert(buffer.readu32(max, 0) == 0xFFFFFFFF and buffer.readu32(max, 4) == 0xFFFFFFFF)
+
+expectError("out of range", lib.add_int64, 2 ^ 63, 0)
+expectError("integer", lib.add_int64, 0.5, 0)

@@ -1,6 +1,8 @@
+#include <cmath>
 #include <cstdint>
 #include <cstring>
 #include <string>
+#include <type_traits>
 
 #include "lua.h"
 #include "lualib.h"
@@ -23,6 +25,8 @@ const PrimitiveDef LIBFFI_PRIMITIVES[] = {
     {"int16", ffi_type_sint16},
     {"uint32", ffi_type_uint32},
     {"int32", ffi_type_sint32},
+    {"uint64", ffi_type_uint64},
+    {"int64", ffi_type_sint64},
     {"float", ffi_type_float},
     {"double", ffi_type_double},
 
@@ -36,6 +40,41 @@ static void pushInteger(lua_State* L, const ffi_arg* data)
     T value = 0;
     std::memcpy(&value, data, sizeof(value));
     lua_pushnumber(L, static_cast<double>(value));
+}
+
+// 64-bit integers do not fit a Luau number exactly, so they are read and written as 8-byte buffers.
+static void push64(lua_State* L, const ffi_arg* data)
+{
+    std::memcpy(lua_newbuffer(L, 8), data, 8);
+}
+
+template<typename T>
+static T check64(lua_State* L, int index)
+{
+    if (lua_isbuffer(L, index))
+    {
+        size_t length = 0;
+        void* data = lua_tobuffer(L, index, &length);
+        if (length < sizeof(T))
+            luaL_error(L, "Expected a buffer of at least 8 bytes for a 64-bit integer");
+
+        T value;
+        std::memcpy(&value, data, sizeof(T));
+        return value;
+    }
+
+    double number = luaL_checknumber(L, index);
+    if (number != std::floor(number))
+        luaL_error(L, "Expected an integer for a 64-bit integer, got %f", number);
+
+    // 2^63 and 2^64 are exact doubles; the largest valid values are not, so compare against the bounds exclusively.
+    const bool isSigned = std::is_signed_v<T>;
+    const double lower = isSigned ? -9223372036854775808.0 : 0.0;
+    const double upper = isSigned ? 9223372036854775808.0 : 18446744073709551616.0;
+    if (number < lower || number >= upper)
+        luaL_error(L, "Number %f is out of range for a 64-bit integer", number);
+
+    return static_cast<T>(number);
 }
 
 int PrimitiveCType::deserialize(lua_State* L, const ffi_arg* data)
@@ -64,6 +103,10 @@ int PrimitiveCType::deserialize(lua_State* L, const ffi_arg* data)
         return 1;
     case FFI_TYPE_UINT32:
         pushInteger<uint32_t>(L, data);
+        return 1;
+    case FFI_TYPE_SINT64:
+    case FFI_TYPE_UINT64:
+        push64(L, data);
         return 1;
     case FFI_TYPE_FLOAT:
     {
@@ -113,6 +156,18 @@ void PrimitiveCType::serialize(lua_State* L, int index, ffi_arg* to, CallState& 
     {
         uint32_t value = static_cast<uint32_t>(luaL_checknumber(L, index));
         std::memcpy(to, &value, type.size);
+        return;
+    }
+    case FFI_TYPE_SINT64:
+    {
+        int64_t value = check64<int64_t>(L, index);
+        std::memcpy(to, &value, sizeof(value));
+        return;
+    }
+    case FFI_TYPE_UINT64:
+    {
+        uint64_t value = check64<uint64_t>(L, index);
+        std::memcpy(to, &value, sizeof(value));
         return;
     }
     case FFI_TYPE_FLOAT:

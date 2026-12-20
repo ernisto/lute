@@ -59,3 +59,13 @@ EXPORT int call_stored_callback(int value)
 {
     return storedCallback ? storedCallback(value) : -1;
 }
+
+EXPORT long long add_int64(long long a, long long b)
+{
+    return a + b;
+}
+
+EXPORT unsigned long long max_uint64(void)
+{
+    return ~0ULL;
+}

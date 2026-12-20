@@ -1,3 +1,4 @@
+#include <cstdint>
 #include <cstring>
 
 #include "lua.h"
@@ -28,11 +29,12 @@ const PrimitiveDef LIBFFI_PRIMITIVES[] = {
 };
 const size_t LIBFFI_PRIMITIVES_COUNT = sizeof(LIBFFI_PRIMITIVES) / sizeof(LIBFFI_PRIMITIVES[0]);
 
+template<typename T>
 static void pushInteger(lua_State* L, const ffi_arg* data)
 {
-    lua_Integer value = 0;
+    T value = 0;
     std::memcpy(&value, data, sizeof(value));
-    lua_pushinteger(L, value);
+    lua_pushnumber(L, static_cast<double>(value));
 }
 
 int PrimitiveCType::deserialize(lua_State* L, const ffi_arg* data)
@@ -42,13 +44,25 @@ int PrimitiveCType::deserialize(lua_State* L, const ffi_arg* data)
     case FFI_TYPE_VOID:
         return 0;
     case FFI_TYPE_INT:
+        pushInteger<int>(L, data);
+        return 1;
     case FFI_TYPE_SINT8:
+        pushInteger<int8_t>(L, data);
+        return 1;
     case FFI_TYPE_UINT8:
+        pushInteger<uint8_t>(L, data);
+        return 1;
     case FFI_TYPE_SINT16:
+        pushInteger<int16_t>(L, data);
+        return 1;
     case FFI_TYPE_UINT16:
+        pushInteger<uint16_t>(L, data);
+        return 1;
     case FFI_TYPE_SINT32:
+        pushInteger<int32_t>(L, data);
+        return 1;
     case FFI_TYPE_UINT32:
-        pushInteger(L, data);
+        pushInteger<uint32_t>(L, data);
         return 1;
     case FFI_TYPE_FLOAT:
     {
@@ -96,7 +110,7 @@ void PrimitiveCType::serialize(lua_State* L, int index, ffi_arg* to, CallState& 
     case FFI_TYPE_UINT16:
     case FFI_TYPE_UINT32:
     {
-        unsigned int value = static_cast<unsigned int>(luaL_checkinteger(L, index));
+        uint32_t value = static_cast<uint32_t>(luaL_checknumber(L, index));
         std::memcpy(to, &value, type.size);
         return;
     }

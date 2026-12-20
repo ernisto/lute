@@ -76,6 +76,13 @@ type CType<T> = {
 	__phantom: T,
 }
 
+export type CPointer = {
+	read: <T>(self: CPointer, ctype: CType<T>, offset: number?) -> T,
+	write: <T>(self: CPointer, ctype: CType<T>, value: T, offset: number?) -> (),
+	offset: (self: CPointer, bytes: number) -> CPointer,
+	string: (self: CPointer, length: number?) -> string,
+}
+
 local ffi = {
 	c = {
 		void = {} :: CType<nil>,
@@ -98,8 +105,8 @@ local ffi = {
 		float = {} :: CType<number>,
 		double = {} :: CType<number>,
 
-		-- not sure how this will need to be represented
-		pointer = {} :: CType<{}>,
+		-- passed as a CPointer, buffer, string (copied for the call) or nil; returned as a CPointer, or nil for NULL
+		pointer = {} :: CType<CPointer?>,
 	},
 }
 
@@ -116,6 +123,14 @@ function ffi.c.struct<T>(structdef: {T}): CType<MakeStructFromUnions<T>>
 end
 
 function ffi.c.closure<F>(fntype: CType<F>, f: F): F
+	error("not implemented")
+end
+
+function ffi.c.alloc(size: number): CPointer
+	error("not implemented")
+end
+
+function ffi.c.free(pointer: CPointer)
 	error("not implemented")
 end
 

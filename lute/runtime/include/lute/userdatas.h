@@ -8,3 +8,4 @@ constexpr int kWatchHandleTag    = 124;
 constexpr int kCTypeTag          = 123;
 constexpr int kCFunctionTag      = 122;
 constexpr int kCClosureTag       = 121;
+constexpr int kCPointerTag       = 120;

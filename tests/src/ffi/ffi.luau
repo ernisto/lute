@@ -18,6 +18,10 @@ local lib = c.load(libraryPath, {
 	max_uint64 = c.fn(c.uint64)(),
 	point_sum = c.fn(c.int)(Point),
 	make_point = c.fn(Point)(c.char, c.int, c.int),
+	greeting = c.fn(c.pointer)(),
+	null_pointer = c.fn(c.pointer)(),
+	same_pointer = c.fn(c.pointer)(c.pointer),
+	fill_ints = c.fn(c.void)(c.pointer, c.int),
 })
 
 local function expectError(expected: string, f: (...any) -> ...any, ...: any)
@@ -114,3 +118,30 @@ buffer.writei32(packed, 8, 300)
 assert(lib.point_sum(packed) == 321)
 
 expectError("12 bytes", lib.point_sum, buffer.create(8))
+
+-- pointers
+assert(lib.greeting():string() == "hello from c")
+assert(lib.greeting():string(5) == "hello")
+assert(lib.null_pointer() == nil)
+
+local ints = c.alloc(4 * 4)
+lib.fill_ints(ints, 4)
+assert(ints:read(c.int, 12) == 30)
+
+ints:write(c.int, 7)
+assert(ints:read(c.int) == 7)
+assert(lib.same_pointer(ints) == ints)
+
+local second = ints:offset(4)
+assert(second:read(c.int) == 10)
+
+expectError("out of bounds", ints.read, ints, c.int, 16)
+expectError("out of bounds", second.read, second, c.int, 12)
+expectError("only lives for one call", ints.write, ints, c.pointer, "text")
+
+c.free(ints)
+expectError("freed", ints.read, ints, c.int)
+expectError("freed", second.read, second, c.int)
+expectError("freed", lib.fill_ints, ints, 1)
+expectError("freed", c.free, ints)
+expectError("ffi.c.alloc", c.free, lib.greeting())

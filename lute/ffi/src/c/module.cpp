@@ -10,6 +10,7 @@
 #include "ctypes.h"
 #include "library.h"
 #include "types/functions.h"
+#include "types/pointers.h"
 #include "types/primitives.h"
 
 namespace ffi::cffi
@@ -21,6 +22,8 @@ const luaL_Reg cffiLib[] = {
     {"struct", ffi::cffi::newCStruct},
     {"const", ffi::cffi::newCConstant},
     {"closure", ffi::cffi::newCClosure},
+    {"alloc", ffi::cffi::allocPointer},
+    {"free", ffi::cffi::freePointer},
     {NULL, NULL}
 };
 
@@ -83,6 +86,8 @@ static void openTypes(lua_State* L)
 
         lua_setuserdatametatable(L, kCClosureTag);
     }
+
+    openPointerType(L);
 
     lua_setuserdatadtor(L, kCTypeTag, dtor_userdata<CType>);
     lua_setuserdatadtor(L, kCClosureTag, dtor_userdata<LuaClosure>);

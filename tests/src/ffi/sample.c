@@ -87,3 +87,24 @@ EXPORT struct point make_point(char tag, int x, int y)
     struct point p = {tag, x, y};
     return p;
 }
+
+EXPORT const char* greeting(void)
+{
+    return "hello from c";
+}
+
+EXPORT void* null_pointer(void)
+{
+    return 0;
+}
+
+EXPORT int* same_pointer(int* pointer)
+{
+    return pointer;
+}
+
+EXPORT void fill_ints(int* out, int count)
+{
+    for (int i = 0; i < count; i++)
+        out[i] = i * 10;
+}

@@ -7,6 +7,7 @@
 #include "lua.h"
 #include "lualib.h"
 
+#include "pointers.h"
 #include "primitives.h"
 
 namespace ffi::cffi
@@ -126,7 +127,7 @@ int PrimitiveCType::deserialize(lua_State* L, const ffi_arg* data)
     {
         void* ptr = nullptr;
         std::memcpy(&ptr, data, sizeof(ptr));
-        lua_pushlightuserdata(L, ptr);
+        pushPointer(L, ptr);
         return 1;
     }
     default:
@@ -204,13 +205,9 @@ void PrimitiveCType::serialize(lua_State* L, int index, ffi_arg* to, CallState& 
         {
             pointerValue = nullptr;
         }
-        else if (lua_islightuserdata(L, index))
-        {
-            pointerValue = lua_touserdata(L, index);
-        }
         else
         {
-            luaL_error(L, "Expected lightuserdata, buffer, string or nil for pointer type");
+            pointerValue = checkPointer(L, index);
         }
 
         std::memcpy(to, &pointerValue, sizeof(pointerValue));

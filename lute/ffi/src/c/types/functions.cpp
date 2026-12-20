@@ -156,7 +156,7 @@ void CFunctionType::serialize(lua_State* L, int index, ffi_arg* to, CallState& s
         static_cast<ffi_closure*>(ffi_closure_alloc(sizeof(ffi_closure), &boundFunction)), ffi_closure_free
     );
 
-    if (!closure)
+    if (!*closure)
     {
         luaL_error(L, "Failed to allocate ffi_closure");
     }
@@ -165,7 +165,6 @@ void CFunctionType::serialize(lua_State* L, int index, ffi_arg* to, CallState& s
 
     if (status != FFI_OK)
     {
-        ffi_closure_free(closure);
         luaL_error(L, "Failed to prepare ffi_closure");
     }
 

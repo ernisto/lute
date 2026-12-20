@@ -7,12 +7,12 @@
 namespace ffi::cffi
 {
 
-int CConstant::deserialize(lua_State* L, const ffi_arg* data)
+int CConstant::deserialize(lua_State* L, const void* data)
 {
     return innerType->deserialize(L, data);
 }
 
-void CConstant::serialize(lua_State* L, int index, ffi_arg* to, CallState& state)
+void CConstant::serialize(lua_State* L, int index, void* to, CallState& state)
 {
     innerType->serialize(L, index, to, state);
 }

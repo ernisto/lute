@@ -7,6 +7,7 @@
 #include "lua.h"
 #include "lualib.h"
 
+#include "pointers.h"
 #include "primitives.h"
 
 namespace ffi::cffi
@@ -35,7 +36,7 @@ const PrimitiveDef LIBFFI_PRIMITIVES[] = {
 const size_t LIBFFI_PRIMITIVES_COUNT = sizeof(LIBFFI_PRIMITIVES) / sizeof(LIBFFI_PRIMITIVES[0]);
 
 template<typename T>
-static void pushInteger(lua_State* L, const ffi_arg* data)
+static void pushInteger(lua_State* L, const void* data)
 {
     T value = 0;
     std::memcpy(&value, data, sizeof(value));
@@ -43,7 +44,7 @@ static void pushInteger(lua_State* L, const ffi_arg* data)
 }
 
 // 64-bit integers do not fit a Luau number exactly, so they are read and written as 8-byte buffers.
-static void push64(lua_State* L, const ffi_arg* data)
+static void push64(lua_State* L, const void* data)
 {
     std::memcpy(lua_newbuffer(L, 8), data, 8);
 }
@@ -77,7 +78,7 @@ static T check64(lua_State* L, int index)
     return static_cast<T>(number);
 }
 
-int PrimitiveCType::deserialize(lua_State* L, const ffi_arg* data)
+int PrimitiveCType::deserialize(lua_State* L, const void* data)
 {
     switch (type.type)
     {
@@ -126,7 +127,7 @@ int PrimitiveCType::deserialize(lua_State* L, const ffi_arg* data)
     {
         void* ptr = nullptr;
         std::memcpy(&ptr, data, sizeof(ptr));
-        lua_pushlightuserdata(L, ptr);
+        pushPointer(L, ptr);
         return 1;
     }
     default:
@@ -135,7 +136,7 @@ int PrimitiveCType::deserialize(lua_State* L, const ffi_arg* data)
     }
 }
 
-void PrimitiveCType::serialize(lua_State* L, int index, ffi_arg* to, CallState& state)
+void PrimitiveCType::serialize(lua_State* L, int index, void* to, CallState& state)
 {
     switch (type.type)
     {
@@ -204,13 +205,9 @@ void PrimitiveCType::serialize(lua_State* L, int index, ffi_arg* to, CallState& 
         {
             pointerValue = nullptr;
         }
-        else if (lua_islightuserdata(L, index))
-        {
-            pointerValue = lua_touserdata(L, index);
-        }
         else
         {
-            luaL_error(L, "Expected lightuserdata, buffer, string or nil for pointer type");
+            pointerValue = checkPointer(L, index);
         }
 
         std::memcpy(to, &pointerValue, sizeof(pointerValue));

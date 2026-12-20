@@ -10,11 +10,13 @@ target_sources(Lute.FFI PRIVATE
     src/c/types/primitives.cpp
     src/c/types/structs.cpp
     src/c/types/constants.cpp
+    src/c/types/pointers.cpp
 
     src/c/types/primitives.h
     src/c/types/functions.h
     src/c/types/structs.h
     src/c/types/constants.h
+    src/c/types/pointers.h
 
     src/c/ctypes.h
     src/c/callstate.h

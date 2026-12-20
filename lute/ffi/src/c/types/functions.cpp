@@ -101,9 +101,11 @@ int CFunction::pushCFunction(lua_State* L, const char* name)
     return 1;
 }
 
-int CFunctionType::deserialize(lua_State* L, const ffi_arg* data)
+int CFunctionType::deserialize(lua_State* L, const void* data)
 {
-    return CFunction{FFI_FN(*data), functionInfo}.pushCFunction(L, nullptr);
+    void (*function)() = nullptr;
+    std::memcpy(&function, data, sizeof(function));
+    return CFunction{function, functionInfo}.pushCFunction(L, nullptr);
 }
 
 struct TrampolineCall
@@ -127,14 +129,14 @@ static int trampolineBody(lua_State* L)
     lua_getref(L, call->closure->functionRef);
     for (int i = 0; i < argCount; ++i)
     {
-        info.argumentTypes[i]->deserialize(L, static_cast<const ffi_arg*>(call->args[i]));
+        info.argumentTypes[i]->deserialize(L, call->args[i]);
     }
 
     lua_call(L, argCount, hasReturn ? 1 : 0);
 
     if (hasReturn)
     {
-        info.returnType->serialize(L, -1, static_cast<ffi_arg*>(call->ret), *call->state);
+        info.returnType->serialize(L, -1, call->ret, *call->state);
     }
 
     return 0;
@@ -247,7 +249,7 @@ static bool sameSignature(const FunctionInfo& a, const FunctionInfo& b)
     return true;
 }
 
-void CFunctionType::serialize(lua_State* L, int index, ffi_arg* to, CallState& state)
+void CFunctionType::serialize(lua_State* L, int index, void* to, CallState& state)
 {
     void* code = nullptr;
 

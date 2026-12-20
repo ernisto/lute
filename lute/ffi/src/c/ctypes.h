@@ -26,7 +26,7 @@ public:
 
     ffi_type type;
 
-    virtual int deserialize(lua_State* L, const ffi_arg* data) = 0;
-    virtual void serialize(lua_State* L, int index, ffi_arg* to, CallState& state) = 0;
+    virtual int deserialize(lua_State* L, const void* data) = 0;
+    virtual void serialize(lua_State* L, int index, void* to, CallState& state) = 0;
     virtual bool isSymbolPointer() const = 0;
 };

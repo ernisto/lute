@@ -61,7 +61,7 @@ int newCStruct(lua_State* L)
     return 1;
 }
 
-int StructCType::deserialize(lua_State* L, const ffi_arg* data)
+int StructCType::deserialize(lua_State* L, const void* data)
 {
     const size_t fieldsCount = fields.size();
 
@@ -70,14 +70,14 @@ int StructCType::deserialize(lua_State* L, const ffi_arg* data)
     for (size_t i = 0; i < fieldsCount; i++)
     {
         auto& [name, type] = fields[i];
-        type->deserialize(L, reinterpret_cast<const ffi_arg*>(reinterpret_cast<const char*>(data) + elementOffsets[i]));
+        type->deserialize(L, static_cast<const char*>(data) + elementOffsets[i]);
         lua_setfield(L, -2, name.c_str());
     }
 
     return 1;
 }
 
-void StructCType::serialize(lua_State* L, int index, ffi_arg* to, CallState& state)
+void StructCType::serialize(lua_State* L, int index, void* to, CallState& state)
 {
     if (lua_isbuffer(L, index))
     {
@@ -98,7 +98,7 @@ void StructCType::serialize(lua_State* L, int index, ffi_arg* to, CallState& sta
     {
         auto& [name, type] = fields[i];
         lua_getfield(L, index, name.c_str());
-        type->serialize(L, -1, reinterpret_cast<ffi_arg*>(reinterpret_cast<char*>(to) + elementOffsets[i]), state);
+        type->serialize(L, -1, static_cast<char*>(to) + elementOffsets[i], state);
         lua_pop(L, 1);
     }
 }

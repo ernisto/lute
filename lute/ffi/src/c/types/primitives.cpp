@@ -137,6 +137,9 @@ void PrimitiveCType::serialize(lua_State* L, int index, ffi_arg* to, CallState& 
         }
         else if (lua_type(L, index) == LUA_TSTRING)
         {
+            if (!state.temporariesAllowed)
+                luaL_error(L, "a string passed as a pointer only lives for one call");
+
             // copied, so C can neither write into nor keep a pointer to Luau's string
             size_t length = 0;
             const char* str = lua_tolstring(L, index, &length);

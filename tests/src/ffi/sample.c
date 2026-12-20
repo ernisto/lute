@@ -47,3 +47,15 @@ EXPORT void uppercase_in_place(char* str)
             *str -= 'a' - 'A';
     }
 }
+
+static int_callback storedCallback = 0;
+
+EXPORT void store_callback(int_callback callback)
+{
+    storedCallback = callback;
+}
+
+EXPORT int call_stored_callback(int value)
+{
+    return storedCallback ? storedCallback(value) : -1;
+}

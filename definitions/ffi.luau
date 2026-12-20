@@ -112,6 +112,10 @@ function ffi.c.struct<T>(structdef: {T}): CType<MakeStructFromUnions<T>>
 	error("not implemented")
 end
 
+function ffi.c.closure<F>(fntype: CType<F>, f: F): F
+	error("not implemented")
+end
+
 function ffi.c.const<T>(value: CType<T>): CType<T>
 	error("not implemented")
 end

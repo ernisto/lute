@@ -10,6 +10,8 @@ local lib = c.load(libraryPath, {
 	call_guarded = c.fn(c.int)(intCallback, c.int),
 	string_length = c.fn(c.int)(c.pointer),
 	uppercase_in_place = c.fn(c.void)(c.pointer),
+	store_callback = c.fn(c.void)(intCallback),
+	call_stored_callback = c.fn(c.int)(c.int),
 })
 
 local function expectError(expected: string, f: (...any) -> ...any, ...: any)
@@ -53,3 +55,23 @@ assert(lib.string_length(nil) == -1)
 local text = "abc"
 lib.uppercase_in_place(text)
 assert(text == "abc", "C writes to a copy, not to the Luau string")
+
+-- long-lived closures
+local double = c.closure(intCallback, function(x)
+	return x * 2
+end)
+assert(double(4) == 8, "a closure can be called from Luau")
+
+lib.store_callback(double)
+assert(lib.call_stored_callback(21) == 42, "C can call a stored closure after the call that took it returned")
+
+local failing = c.closure(intCallback, function()
+	error("stored callback failed")
+end)
+lib.store_callback(failing)
+expectError("stored callback failed", lib.call_stored_callback, 1)
+
+local voidCallback = c.closure(c.fn(c.void)(c.int), function() end)
+expectError("does not match", lib.store_callback, voidCallback)
+
+lib.store_callback(nil)

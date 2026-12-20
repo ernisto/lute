@@ -19,6 +19,7 @@ int newCFunction(lua_State* L);
 int loadLibrary(lua_State* L);
 int newCStruct(lua_State* L);
 int newCConstant(lua_State* L);
+int newCClosure(lua_State* L);
 }
 
 int luaopen_cffi(lua_State* L);

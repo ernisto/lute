@@ -23,8 +23,12 @@
 
 static void lua_close_checked(lua_State* L)
 {
-    if (L)
-        lua_close(L);
+    if (!L)
+        return;
+
+    luteClosingState = true;
+    lua_close(L);
+    luteClosingState = false;
 }
 
 Runtime::Runtime()

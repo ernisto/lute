@@ -1,6 +1,9 @@
 #include <algorithm>
+#include <cstdio>
+#include <cstdlib>
 #include <cstring>
 #include <memory>
+#include <thread>
 
 #include "ffi.h"
 
@@ -14,6 +17,16 @@
 
 namespace ffi::cffi
 {
+
+struct ActiveCall
+{
+    lua_State* L;
+    CallState* state;
+};
+
+/// The innermost FFI call running on this thread, if any.
+static thread_local ActiveCall* activeCall = nullptr;
+
 CFunction::CFunction(void (*functionPointer)(), FunctionInfo info)
     : functionPointer{functionPointer}
     , functionInfo{std::move(info)}
@@ -56,7 +69,13 @@ int CFunction::luaCall(lua_State* L)
         argPointers.push_back(argumentValues[i].get());
     }
 
+    ActiveCall call{L, &state};
+    ActiveCall* outerCall = activeCall;
+    activeCall = &call;
+
     ffi_call(&cif, functionPointer, returnValue.get(), argPointers.data());
+
+    activeCall = outerCall;
 
     if (state.callbackErrorRef != LUA_NOREF)
     {
@@ -87,49 +106,25 @@ int CFunctionType::deserialize(lua_State* L, const ffi_arg* data)
     return CFunction{FFI_FN(*data), functionInfo}.pushCFunction(L, nullptr);
 }
 
-struct LuaClosureContext
-{
-    LuaClosureContext(lua_State* inL, int inFunctionRef, FunctionInfo* inFunctionInfo, CallState* inState)
-        : L{inL}
-        , functionRef{inFunctionRef}
-        , functionInfo{inFunctionInfo}
-        , state{inState}
-    {
-    }
-
-    LuaClosureContext(const LuaClosureContext&) = delete;
-    LuaClosureContext& operator=(const LuaClosureContext&) = delete;
-
-    ~LuaClosureContext()
-    {
-        lua_unref(L, functionRef);
-    }
-
-    lua_State* L;
-    int functionRef;
-    FunctionInfo* functionInfo;
-    CallState* state;
-    ffi_cif cif;
-};
-
 struct TrampolineCall
 {
-    LuaClosureContext* context;
+    LuaClosure* closure;
     void* ret;
     void** args;
+    CallState* state;
 };
 
 // Runs under lua_pcall, so a Luau error never unwinds through the C frames between ffi_call and the callback.
 static int trampolineBody(lua_State* L)
 {
     auto* call = static_cast<TrampolineCall*>(lua_tolightuserdata(L, 1));
-    FunctionInfo& info = *call->context->functionInfo;
+    FunctionInfo& info = call->closure->functionInfo;
     const int argCount = static_cast<int>(info.argumentTypes.size());
     const bool hasReturn = info.returnType->type.type != FFI_TYPE_VOID;
 
     luaL_checkstack(L, argCount + 1, nullptr);
 
-    lua_getref(L, call->context->functionRef);
+    lua_getref(L, call->closure->functionRef);
     for (int i = 0; i < argCount; ++i)
     {
         info.argumentTypes[i]->deserialize(L, static_cast<const ffi_arg*>(call->args[i]));
@@ -139,7 +134,7 @@ static int trampolineBody(lua_State* L)
 
     if (hasReturn)
     {
-        info.returnType->serialize(L, -1, static_cast<ffi_arg*>(call->ret), *call->context->state);
+        info.returnType->serialize(L, -1, static_cast<ffi_arg*>(call->ret), *call->state);
     }
 
     return 0;
@@ -147,64 +142,162 @@ static int trampolineBody(lua_State* L)
 
 static void closureTrampoline(ffi_cif* cif, void* ret, void** args, void* userdata)
 {
-    auto* context = static_cast<LuaClosureContext*>(userdata);
-    CallState& state = *context->state;
-    lua_State* L = context->L;
+    auto* closure = static_cast<LuaClosure*>(userdata);
+
+    if (std::this_thread::get_id() != closure->thread)
+    {
+        fprintf(stderr, "ffi: a Luau callback was called from a thread other than the one that created it\n");
+        std::abort();
+    }
 
     std::memset(ret, 0, std::max(cif->rtype->size, sizeof(ffi_arg)));
+
+    // C may call a closure outside any FFI call, e.g. from an event loop. Nothing outlives the callback then.
+    CallState detachedState;
+    detachedState.temporariesAllowed = false;
+
+    CallState& state = activeCall ? *activeCall->state : detachedState;
+    lua_State* L = activeCall ? activeCall->L : closure->L;
 
     // After a callback fails, the C function still runs to completion; later callbacks return zero without running Luau.
     if (state.callbackErrorRef != LUA_NOREF)
         return;
 
-    TrampolineCall call{context, ret, args};
+    if (!lua_checkstack(L, 2))
+    {
+        fprintf(stderr, "ffi: stack overflow calling a Luau callback\n");
+        return;
+    }
+
+    TrampolineCall call{closure, ret, args, &state};
 
     lua_pushcfunction(L, trampolineBody, "ffi callback");
     lua_pushlightuserdata(L, &call);
-    if (lua_pcall(L, 1, 0, 0) != LUA_OK)
+    if (lua_pcall(L, 1, 0, 0) == LUA_OK)
+        return;
+
+    if (activeCall)
     {
         state.callbackErrorRef = lua_ref(L, -1);
-        lua_pop(L, 1);
     }
+    else
+    {
+        const char* message = lua_tostring(L, -1);
+        fprintf(stderr, "ffi callback error: %s\n", message ? message : "(error object is not a string)");
+    }
+
+    lua_pop(L, 1);
+}
+
+LuaClosure::LuaClosure(lua_State* L, int functionRef, FunctionInfo info)
+    : L{L}
+    , functionRef{functionRef}
+    , functionInfo{std::move(info)}
+    , thread{std::this_thread::get_id()}
+{
+}
+
+LuaClosure::~LuaClosure()
+{
+    if (closure)
+        ffi_closure_free(closure);
+
+    if (!luteClosingState)
+        lua_unref(L, functionRef);
+}
+
+void LuaClosure::prepare(lua_State* L)
+{
+    ffi_status status = ffi_prep_cif(
+        &cif,
+        FFI_DEFAULT_ABI,
+        static_cast<unsigned int>(functionInfo.argumentTypes.size()),
+        &functionInfo.returnType->type,
+        functionInfo.argumentTypePointers.get()
+    );
+
+    if (status != FFI_OK)
+        luaL_error(L, "Failed to prepare ffi_cif for closure");
+
+    closure = static_cast<ffi_closure*>(ffi_closure_alloc(sizeof(ffi_closure), &code));
+
+    if (!closure)
+        luaL_error(L, "Failed to allocate ffi_closure");
+
+    if (ffi_prep_closure_loc(closure, &cif, closureTrampoline, this, code) != FFI_OK)
+        luaL_error(L, "Failed to prepare ffi_closure");
+}
+
+static bool sameSignature(const FunctionInfo& a, const FunctionInfo& b)
+{
+    auto same = [](const UserdataReference<CType>& x, const UserdataReference<CType>& y)
+    {
+        return x->type.type == y->type.type && x->type.size == y->type.size;
+    };
+
+    if (a.argumentTypes.size() != b.argumentTypes.size() || !same(a.returnType, b.returnType))
+        return false;
+
+    for (size_t i = 0; i < a.argumentTypes.size(); ++i)
+    {
+        if (!same(a.argumentTypes[i], b.argumentTypes[i]))
+            return false;
+    }
+
+    return true;
 }
 
 void CFunctionType::serialize(lua_State* L, int index, ffi_arg* to, CallState& state)
 {
-    luaL_checktype(L, index, LUA_TFUNCTION);
+    void* code = nullptr;
 
-    lua_pushvalue(L, index);
+    if (lua_isnil(L, index))
+    {
+        code = nullptr;
+    }
+    else if (auto* closure = static_cast<LuaClosure*>(lua_touserdatatagged(L, index, kCClosureTag)))
+    {
+        if (!sameSignature(closure->functionInfo, functionInfo))
+            luaL_error(L, "closure signature does not match the function type");
+
+        code = closure->code;
+    }
+    else
+    {
+        luaL_checktype(L, index, LUA_TFUNCTION);
+
+        if (!state.temporariesAllowed)
+            luaL_error(L, "a Luau function passed as a callback only lives for one call; use ffi.c.closure");
+
+        lua_pushvalue(L, index);
+        int functionRef = lua_ref(L, -1);
+        lua_pop(L, 1);
+
+        auto* temporary = state.create<LuaClosure>(L, functionRef, functionInfo);
+        temporary->prepare(L);
+        code = temporary->code;
+    }
+
+    std::memcpy(to, &code, sizeof(void*));
+}
+
+int newCClosure(lua_State* L)
+{
+    auto* type = dynamic_cast<CFunctionType*>(static_cast<CType*>(luaL_checkudata(L, 1, "ctype")));
+    if (!type)
+        luaL_argerror(L, 1, "expected a function type");
+
+    luaL_checktype(L, 2, LUA_TFUNCTION);
+
+    lua_pushvalue(L, 2);
     int functionRef = lua_ref(L, -1);
     lua_pop(L, 1);
 
-    auto* userData = state.create<LuaClosureContext>(L, functionRef, &functionInfo, &state);
+    auto* closure = new (lua_newuserdatataggedwithmetatable(L, sizeof(LuaClosure), kCClosureTag))
+        LuaClosure{lua_mainthread(L), functionRef, type->functionInfo};
+    closure->prepare(L);
 
-    ffi_status status = ffi_prep_cif(
-        &userData->cif, FFI_DEFAULT_ABI, functionInfo.argumentTypes.size(), &functionInfo.returnType->type, functionInfo.argumentTypePointers.get()
-    );
-
-    if (status != FFI_OK)
-    {
-        luaL_error(L, "Failed to prepare ffi_cif for closure");
-    }
-
-    void* boundFunction = nullptr;
-    auto closure = state.create<std::unique_ptr<ffi_closure, decltype(&ffi_closure_free)>>(
-        static_cast<ffi_closure*>(ffi_closure_alloc(sizeof(ffi_closure), &boundFunction)), ffi_closure_free
-    );
-
-    if (!*closure)
-    {
-        luaL_error(L, "Failed to allocate ffi_closure");
-    }
-
-    status = ffi_prep_closure_loc(closure->get(), &userData->cif, closureTrampoline, userData, boundFunction);
-
-    if (status != FFI_OK)
-    {
-        luaL_error(L, "Failed to prepare ffi_closure");
-    }
-
-    std::memcpy(to, &boundFunction, sizeof(void*));
+    return 1;
 }
 
 static int cFunctionIncomplete(lua_State* L)

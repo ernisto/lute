@@ -5,6 +5,8 @@
 
 #include <assert.h>
 
+thread_local bool luteClosingState = false;
+
 Ref::Ref(lua_State* L, int idx)
 {
     GL = lua_mainthread(L);

@@ -6,6 +6,9 @@
 
 struct lua_State;
 
+// True while a lua_State is being closed on this thread. Userdata destructors run then, after the
+// registry may already be freed, so they must not call lua_unref.
+extern thread_local bool luteClosingState;
 
 template<typename T>
 class UserdataReference
@@ -20,7 +23,8 @@ public:
 
     ~UserdataReference()
     {
-        lua_unref(L, ref);
+        if (!luteClosingState)
+            lua_unref(L, ref);
     }
 
     UserdataReference(const UserdataReference& other)

@@ -96,6 +96,14 @@ struct LuaClosureContext
     {
     }
 
+    LuaClosureContext(const LuaClosureContext&) = delete;
+    LuaClosureContext& operator=(const LuaClosureContext&) = delete;
+
+    ~LuaClosureContext()
+    {
+        lua_unref(L, functionRef);
+    }
+
     lua_State* L;
     int functionRef;
     FunctionInfo* functionInfo;
@@ -140,7 +148,7 @@ void CFunctionType::serialize(lua_State* L, int index, ffi_arg* to, CallState& s
     int functionRef = lua_ref(L, -1);
     lua_pop(L, 1);
 
-    auto* userData = state.create<LuaClosureContext>(LuaClosureContext{L, functionRef, &functionInfo, &state, &state.errorBuffer});
+    auto* userData = state.create<LuaClosureContext>(L, functionRef, &functionInfo, &state, &state.errorBuffer);
 
     ffi_status status = ffi_prep_cif(
         &userData->cif, FFI_DEFAULT_ABI, functionInfo.argumentTypes.size(), &functionInfo.returnType->type, functionInfo.argumentTypePointers.get()

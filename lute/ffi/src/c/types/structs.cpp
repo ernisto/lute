@@ -57,7 +57,7 @@ int StructCType::deserialize(lua_State* L, const ffi_arg* data)
     for (size_t i = 0; i < fieldsCount; i++)
     {
         auto& [name, type] = fields[i];
-        type->deserialize(L, data + elementOffsets[i] / sizeof(ffi_arg));
+        type->deserialize(L, reinterpret_cast<const ffi_arg*>(reinterpret_cast<const char*>(data) + elementOffsets[i]));
         lua_setfield(L, -2, name.c_str());
     }
 
@@ -74,7 +74,7 @@ void StructCType::serialize(lua_State* L, int index, ffi_arg* to, CallState& sta
     {
         auto& [name, type] = fields[i];
         lua_getfield(L, index, name.c_str());
-        type->serialize(L, -1, to + elementOffsets[i], state);
+        type->serialize(L, -1, reinterpret_cast<ffi_arg*>(reinterpret_cast<char*>(to) + elementOffsets[i]), state);
         lua_pop(L, 1);
     }
 }

@@ -36,8 +36,9 @@ int loadLibrary(lua_State* L)
 
         if (uv_dlsym(&lib, sym, &sym_ptr) != 0)
         {
+            lua_pushfstring(L, "Failed to load symbol '%s': %s", sym, uv_dlerror(&lib));
             uv_dlclose(&lib);
-            luaL_error(L, "Failed to load symbol '%s': %s", sym, uv_dlerror(&lib));
+            lua_error(L);
         }
 
         auto* type = static_cast<CType*>(luaL_checkudata(L, -1, "ctype"));

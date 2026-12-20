@@ -25,19 +25,30 @@ int newCStruct(lua_State* L)
             luaL_error(L, "Expected field definition table at index %zu", i + 1);
         }
 
-        if (lua_rawgeti(L, -1, 1) != LUA_TSTRING)
+        lua_pushnil(L);
+        if (lua_next(L, -2) == 0)
+        {
+            luaL_error(L, "Expected one field in field definition table at index %zu", i + 1);
+        }
+
+        if (lua_type(L, -2) != LUA_TSTRING)
         {
             luaL_error(L, "Expected string for field name at index %zu", i + 1);
         }
-        std::string fieldName = luaL_checkstring(L, -1);
-        lua_pop(L, 1);
+        std::string fieldName = lua_tostring(L, -2);
 
-        if (lua_rawgeti(L, -1, 2) != LUA_TUSERDATA)
+        if (lua_type(L, -1) != LUA_TUSERDATA)
         {
             luaL_error(L, "Expected userdata for field type at index %zu", i + 1);
         }
         auto fieldType = UserdataReference<CType>{L, -1};
-        lua_pop(L, 2);
+        lua_pop(L, 1);
+
+        if (lua_next(L, -2) != 0)
+        {
+            luaL_error(L, "Expected one field in field definition table at index %zu", i + 1);
+        }
+        lua_pop(L, 1);
 
         fields.emplace_back(std::move(fieldName), std::move(fieldType));
     }

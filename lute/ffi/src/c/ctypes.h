@@ -3,8 +3,6 @@
 #include "lua.h"
 #include "ffi.h"
 
-#include <csetjmp>
-
 #include "callstate.h"
 
 namespace ffi::cffi

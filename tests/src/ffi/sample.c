@@ -1,0 +1,27 @@
+#ifdef _WIN32
+#define EXPORT __declspec(dllexport)
+#else
+#define EXPORT __attribute__((visibility("default")))
+#endif
+
+typedef int (*int_callback)(int);
+
+EXPORT int call_int_callback(int_callback callback, int value)
+{
+    return callback(value) + 1;
+}
+
+static int busy = 0;
+
+// Returns -1 while a previous call has not finished, e.g. when a callback error skipped the rest of it.
+EXPORT int call_guarded(int_callback callback, int value)
+{
+    if (busy)
+        return -1;
+
+    busy = 1;
+    int result = callback(value);
+    busy = 0;
+
+    return result;
+}

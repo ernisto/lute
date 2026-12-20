@@ -232,6 +232,65 @@ test.suite("LuteFormat", function(suite)
 		assert.eq(fs.readFileToString(child("unformatted.luau")), UNFORMATTED)
 	end)
 
+	suite:case("reads lute.format settings, each key from the nearest config setting it", function(assert)
+		copyFixture("configured-settings")
+		const nested = child("nested")
+
+		const result = runLuteFrom(nested, "format", ".")
+		assert.eq(result.exitcode, 0)
+		assert.eq(readNormalizedFile(path.join(nested, "input.luau")), "print('a')\ndo\n  print('b')\nend\n")
+	end)
+
+	suite:case("flags override lute.format settings", function(assert)
+		copyFixture("configured-settings")
+		const nested = child("nested")
+
+		const result = runLuteFrom(nested, "format", "--indent-width", "4", ".")
+		assert.eq(result.exitcode, 0)
+		assert.eq(readNormalizedFile(path.join(nested, "input.luau")), "print('a')\ndo\n    print('b')\nend\n")
+	end)
+
+	suite:case("errors on an invalid lute.format setting", function(assert)
+		copyFixture("invalid-settings")
+
+		const result = runLute("format", path.format(workdir))
+		assert.eq(result.exitcode, 1)
+		assert.strContains(result.stdout, "lute.format.quoteStyle must be one of AutoPreferDouble")
+		assert.eq(fs.readFileToString(child("unformatted.luau")), UNFORMATTED)
+	end)
+
+	suite:case("warns about and ignores an unknown lute.format setting", function(assert)
+		copyFixture("unknown-settings")
+
+		const result = runLute("format", path.format(workdir))
+		assert.eq(result.exitcode, 0)
+		assert.strContains(result.stdout, "unknown setting lute.format.notASetting")
+		assert.eq(readNormalizedFile(child("input.luau")), "print('a')\n")
+	end)
+
+	suite:case("rejects a --width or --indent-width that is not a positive integer", function(assert)
+		copyFixture("formatting")
+		const target = child("unformatted.luau")
+
+		for _, option in { "--width", "--indent-width" } do
+			for _, value in { "abc", "0", "-4", "2.5" } do
+				const result = runLute("format", option, value, target)
+				assert.eq(result.exitcode, 1)
+				assert.strContains(result.stdout, `Error: {option} must be a positive integer, got '{value}'.`)
+				assert.eq(fs.readFileToString(target), UNFORMATTED)
+			end
+		end
+	end)
+
+	suite:case("accepts a positive integer --width and --indent-width", function(assert)
+		copyFixture("formatting")
+		const target = child("unformatted.luau")
+
+		const result = runLute("format", "--width", "80", "--indent-width", "2", "--use-spaces", target)
+		assert.eq(result.exitcode, 0)
+		assert.eq(fs.readFileToString(target), FORMATTED)
+	end)
+
 	suite:case("accepts -c and -v as aliases for --check and --verbose", function(assert)
 		copyFixture("formatting")
 		const target = child("unformatted.luau")

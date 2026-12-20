@@ -3923,7 +3923,10 @@ return {
 			disableDefaultLints = true,
 			outputExpectations = {
 				-- both config-given and CLI-given rules should have ran
-				{ expectedOutput = "configuredAbsoluteRule ran.", count = 1 },
+				{
+					expectedOutput = "configuredAbsoluteRule ran.",
+					count = 1,
+				},
 				{ expectedOutput = "configuredRelativeRule ran.", count = 1 },
 				{ expectedOutput = "CLI Rule Ran.", count = 1 },
 			},

@@ -1,9 +1,9 @@
 return {
-    lute = {
-        check = {
-            definitions = {
-                invalid = "../definitions/invalid.d.luau",
-            },
-        },
-    },
+	lute = {
+		check = {
+			definitions = {
+				invalid = "../definitions/invalid.d.luau",
+			},
+		},
+	},
 }

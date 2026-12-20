@@ -10,14 +10,11 @@ type TreeInner = {
 
 --- Creates a new Tree instance with initialized tables
 function Tree.new(): Tree
-	return setmetatable(
-		{
-			table = table.create(16, 0),
-			trans = table.create(288, 0),
-			lookup = nil,
-		} :: TreeInner,
-		{ __index = Tree }
-	)
+	return setmetatable({
+		table = table.create(16, 0),
+		trans = table.create(288, 0),
+		lookup = nil,
+	} :: TreeInner, { __index = Tree })
 end
 
 -- Data class for managing compression state and buffers
@@ -40,20 +37,17 @@ export type DataInner = {
 
 --- Creates a new Data instance with initialized compression state
 function Data.new(source: buffer, dest: buffer): Data
-	return setmetatable(
-		{
-			source = source,
-			sourceLen = buffer.len(source),
-			sourceIndex = 0,
-			tag = 0,
-			bitcount = 0,
-			dest = dest,
-			destLen = 0,
-			ltree = Tree.new(),
-			dtree = Tree.new(),
-		} :: DataInner,
-		{ __index = Data }
-	)
+	return setmetatable({
+		source = source,
+		sourceLen = buffer.len(source),
+		sourceIndex = 0,
+		tag = 0,
+		bitcount = 0,
+		dest = dest,
+		destLen = 0,
+		ltree = Tree.new(),
+		dtree = Tree.new(),
+	} :: DataInner, { __index = Data })
 end
 
 -- Static Huffman trees used for fixed block types
@@ -599,7 +593,9 @@ local function uncompress(source: buffer, uncompressedSize: number?): buffer
 		-- If the uncompressed size is known, we use that, otherwise we use a default
 		-- size that is a 7 times more than the compressed size; this factor works
 		-- well for most cases other than those with a very high compression ratio
-		if uncompressedSize and uncompressedSize > 0 then uncompressedSize else buffer.len(source) * 7
+		if uncompressedSize and uncompressedSize > 0
+			then uncompressedSize
+			else buffer.len(source) * 7
 	)
 	local d = Data.new(source, dest)
 

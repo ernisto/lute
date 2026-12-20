@@ -25,34 +25,30 @@ local function lint(
 		:filter(function(bin)
 			return isZeroLiteral(bin.rhsOperand)
 		end)
-		:mapToArray(
-			function(
-				n: syntax.CstExprBinary
-			): lintTypes.LintViolation? -- LUAUFIX: Bidirectional inference of generics should let us not need this annotation
-				local suggestedfix = { location = nil }
-				if n.operator.text == "/" or n.operator.text == "//" then
-					if isZeroLiteral(n.lhsOperand) then
-						suggestedfix.fix = "math.nan"
-					elseif n.lhsOperand.tag == "unary" and n.lhsOperand.operator.text == "-" then
-						suggestedfix.fix = if isZeroLiteral(n.lhsOperand.operand) then "math.nan" else "-math.huge"
-					else
-						suggestedfix.fix = "math.huge"
-					end
-				elseif n.operator.text == "%" then
+		:mapToArray(function(n: syntax.CstExprBinary): lintTypes.LintViolation? -- LUAUFIX: Bidirectional inference of generics should let us not need this annotation
+			local suggestedfix = { location = nil }
+			if n.operator.text == "/" or n.operator.text == "//" then
+				if isZeroLiteral(n.lhsOperand) then
 					suggestedfix.fix = "math.nan"
+				elseif n.lhsOperand.tag == "unary" and n.lhsOperand.operator.text == "-" then
+					suggestedfix.fix = if isZeroLiteral(n.lhsOperand.operand) then "math.nan" else "-math.huge"
+				else
+					suggestedfix.fix = "math.huge"
 				end
-
-				return {
-					lintname = name,
-					location = n.location,
-					message = message,
-					severity = "warning",
-					sourcepath = sourcepath,
-					suggestedfix = table.freeze(suggestedfix),
-					target = target,
-				}
+			elseif n.operator.text == "%" then
+				suggestedfix.fix = "math.nan"
 			end
-		)
+
+			return {
+				lintname = name,
+				location = n.location,
+				message = message,
+				severity = "warning",
+				sourcepath = sourcepath,
+				suggestedfix = table.freeze(suggestedfix),
+				target = target,
+			}
+		end)
 end
 
 local rule: lintTypes.LintRule = {

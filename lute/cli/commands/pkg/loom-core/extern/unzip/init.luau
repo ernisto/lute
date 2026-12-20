@@ -231,26 +231,23 @@ function ZipEntry.new(offset: number, name: string, properties: ZipEntryProperti
 	local versionMadeByOS = bit32.rshift(properties.versionMadeBy, 8)
 	local versionMadeByVersion = bit32.band(properties.versionMadeBy, 0x00ff)
 
-	return setmetatable(
-		{
-			name = name,
-			versionMadeBy = {
-				software = string.format("%d.%d", versionMadeByVersion / 10, versionMadeByVersion % 10),
-				os = MADE_BY_OS_LOOKUP[versionMadeByOS] :: MadeByOS,
-			},
-			compressedSize = properties.compressedSize,
-			size = properties.size,
-			offset = offset,
-			timestamp = properties.timestamp,
-			method = properties.method,
-			crc = properties.crc,
-			isDirectory = string.sub(name, -1) == "/",
-			attributes = properties.attributes,
-			parent = nil,
-			children = {},
-		} :: ZipEntryInner,
-		{ __index = ZipEntry }
-	)
+	return setmetatable({
+		name = name,
+		versionMadeBy = {
+			software = string.format("%d.%d", versionMadeByVersion / 10, versionMadeByVersion % 10),
+			os = MADE_BY_OS_LOOKUP[versionMadeByOS] :: MadeByOS,
+		},
+		compressedSize = properties.compressedSize,
+		size = properties.size,
+		offset = offset,
+		timestamp = properties.timestamp,
+		method = properties.method,
+		crc = properties.crc,
+		isDirectory = string.sub(name, -1) == "/",
+		attributes = properties.attributes,
+		parent = nil,
+		children = {},
+	} :: ZipEntryInner, { __index = ZipEntry })
 end
 
 --[=[
@@ -508,16 +505,13 @@ function ZipReader.new(data: buffer, methods: DecompressionRoutines?): ZipReader
 		__index = DEFAULT_DECOMPRESSION_ROUTINES,
 	}) :: DecompressionRoutinesWithDefaults
 
-	local this = setmetatable(
-		{
-			data = data,
-			entries = {},
-			directories = {},
-			root = root,
-			decompressionRoutines = decompressionRoutines,
-		} :: ZipReaderInner,
-		{ __index = ZipReader }
-	)
+	local this = setmetatable({
+		data = data,
+		entries = {},
+		directories = {},
+		root = root,
+		decompressionRoutines = decompressionRoutines,
+	} :: ZipReaderInner, { __index = ZipReader })
 
 	this:parseCentralDirectory()
 	this:buildDirectoryTree()
@@ -930,9 +924,7 @@ function ZipReader.extract(self: ZipReader, entry: ZipEntry, options: Extraction
 		type: "binary" | "text",
 		skipCrcValidation: boolean,
 		skipSizeValidation: boolean,
-	} = if options
-		then setmetatable(options, { __index = defaultOptions }) :: any
-		else defaultOptions :: any
+	} = if options then setmetatable(options, { __index = defaultOptions }) :: any else defaultOptions :: any
 
 	local pos = entry.offset
 	if buffer.readu32(self.data, pos) ~= SIGNATURES.LOCAL_FILE then

@@ -12,12 +12,71 @@ const DESCRIPTION = [[
 Format Luau source files. Experimental: formatting is still under development, and its output will change.
 ]]
 
+const function getPositiveInteger(args: cli.Parser, name: string): number?
+	const raw = args:get(name)
+	if raw == nil then
+		return nil
+	end
+	const value = tonumber(raw)
+	if value == nil or value < 1 or value ~= math.floor(value) then
+		print(`Error: --{name} must be a positive integer, got '{raw}'.`)
+		process.exit(1)
+	end
+	return value
+end
+
+-- `lute.format` settings in `.config.luau`, with the values each accepts.
+const SETTINGS: { [string]: { string } | "positive integer" | "boolean" } = {
+	columnWidth = "positive integer",
+	indentWidth = "positive integer",
+	indentType = { "Tabs", "Spaces" },
+	lineEndings = { "Unix", "Windows" },
+	quoteStyle = { "AutoPreferDouble", "AutoPreferSingle", "ForceDouble", "ForceSingle" },
+	callParentheses = { "Always", "NoSingleString", "NoSingleTable", "None", "Input" },
+	collapseSimpleStatement = { "Never", "FunctionOnly", "ConditionalOnly", "Always" },
+	sortRequires = "boolean",
+}
+
+const function isValid(value: unknown, accepted: { string } | "positive integer" | "boolean"): boolean
+	if accepted == "boolean" then
+		return typeof(value) == "boolean"
+	elseif accepted == "positive integer" then
+		return typeof(value) == "number" and value >= 1 and value == math.floor(value)
+	end
+	return typeof(value) == "string" and table.find(accepted, value) ~= nil
+end
+
+-- Formatting options from the nearest `.config.luau` files' `lute.format`.
+const function configuredOptions(): { [string]: any }
+	const options = {}
+	for key, setting in configs.findCommandSettings("format") do
+		if key == "ignores" then
+			continue
+		end
+		const accepted = SETTINGS[key]
+		if accepted == nil then
+			print(`Warning: {setting.source}: unknown setting lute.format.{key}, ignoring it`)
+			continue
+		elseif not isValid(setting.value, accepted) then
+			const expected = if typeof(accepted) == "table"
+				then `one of {table.concat(accepted, ", ")}`
+				else `a {accepted}`
+			error(`{setting.source}: lute.format.{key} must be {expected}`, 0)
+		end
+		options[key] = setting.value
+	end
+	return options
+end
+
 const function main(...: string)
 	const args = cli.parser()
 	args:add("help", "flag", { help = "Show this help message", aliases = { "h" } })
 	args:add("verbose", "flag", { help = "Enable verbose output", aliases = { "v" } })
 	args:add("check", "flag", { help = "Check formatting; exit 1 if any file is unformatted", aliases = { "c" } })
 	args:add("no-ignore", "flag", { help = "Format every input, even ones matching lute.format.ignores" })
+	args:add("width", "option", { help = "Layout column width (default: 120, or lute.format.columnWidth)" })
+	args:add("indent-width", "option", { help = "Columns per indent level (default: 4, or lute.format.indentWidth)" })
+	args:add("use-spaces", "flag", { help = "Indent with spaces instead of tabs (or lute.format.indentType)" })
 	args:add("files", "variadic", { help = "Files or directories to format (defaults to current directory)" })
 	args:parse({ ... })
 
@@ -30,6 +89,18 @@ const function main(...: string)
 
 	const check = args:has("check")
 	const verbose = args:has("verbose")
+	const ok, configured = pcall(configuredOptions)
+	if not ok then
+		print(`Error: {configured}`)
+		process.exit(1)
+	end
+	-- Flags override the config.
+	configured.columnWidth = getPositiveInteger(args, "width") or configured.columnWidth
+	configured.indentWidth = getPositiveInteger(args, "indent-width") or configured.indentWidth
+	if args:has("use-spaces") then
+		configured.indentType = "Spaces"
+	end
+	const options: format.Options = table.freeze(configured)
 
 	local inputPaths = args:variadics()
 	if #inputPaths == 0 then
@@ -64,7 +135,7 @@ const function main(...: string)
 			continue
 		end
 
-		const ok, formatted = pcall(format.formatSource, source)
+		const ok, formatted = pcall(format.formatSource, source, options)
 		if not ok then
 			if verbose then
 				print(`Failed to format {target}`)

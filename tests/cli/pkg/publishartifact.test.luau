@@ -183,9 +183,11 @@ test.suite("Publish artifact", function(suite)
 		local sourceManifestPath = writePackageManifest(packageDirectory)
 
 		writeFile(path.join(workingDirectory, "private.md"), "private\n")
-		local outsideReader = unzip.load(
-			buildArtifact(packageDirectory, sourceManifestPath, { files = { "missing" }, readme = "../private.md" })
-		)
+		local outsideReader = unzip.load(buildArtifact(
+			packageDirectory,
+			sourceManifestPath,
+			{ files = { "missing" }, readme = "../private.md" }
+		))
 		assert.eq(readEntry(outsideReader, "PUBLISHED_README.md"), "private\n")
 		assert.throwsWith("'readme' must resolve to a regular file", function()
 			buildArtifact(packageDirectory, sourceManifestPath, { readme = "missing.md" })
@@ -193,9 +195,11 @@ test.suite("Publish artifact", function(suite)
 
 		writeFile(path.join(packageDirectory, "source.md"), "source\n")
 		fs.symbolicLink("source.md", path.join(packageDirectory, "linked.md"))
-		local reader = unzip.load(
-			buildArtifact(packageDirectory, sourceManifestPath, { files = { "missing" }, readme = "linked.md" })
-		)
+		local reader = unzip.load(buildArtifact(
+			packageDirectory,
+			sourceManifestPath,
+			{ files = { "missing" }, readme = "linked.md" }
+		))
 		assert.eq(readEntry(reader, "PUBLISHED_README.md"), "source\n")
 	end)
 
@@ -206,9 +210,11 @@ test.suite("Publish artifact", function(suite)
 		writeFile(path.join(workingDirectory, "private", "overview.md"), "private\n")
 		fs.symbolicLink(path.format(path.join("..", "private")), path.join(packageDirectory, "docs"))
 
-		local reader = unzip.load(
-			buildArtifact(packageDirectory, sourceManifestPath, { files = { "missing" }, readme = "docs/overview.md" })
-		)
+		local reader = unzip.load(buildArtifact(
+			packageDirectory,
+			sourceManifestPath,
+			{ files = { "missing" }, readme = "docs/overview.md" }
+		))
 		assert.eq(readEntry(reader, "PUBLISHED_README.md"), "private\n")
 	end)
 

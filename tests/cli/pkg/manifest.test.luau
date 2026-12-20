@@ -325,7 +325,8 @@ test.suite("PackageManifest", function(suite)
 }
 ]])
 
-		local dependencies = (manifest.parseFile(path.format(manifestPath)).package :: manifest.PackageManifest).dependencies
+		local dependencies =
+			(manifest.parseFile(path.format(manifestPath)).package :: manifest.PackageManifest).dependencies
 		assert.eq((dependencies.pathDependency :: manifest.PathDependencySpec).version, "^1.2.3")
 		assert.eq((dependencies.gitDependency :: manifest.GitHubDependencySpec).version, ">=2.0.0 <3.0.0")
 	end)

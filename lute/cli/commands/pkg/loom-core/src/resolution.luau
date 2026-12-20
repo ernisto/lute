@@ -486,7 +486,9 @@ local function buildEffectiveUniverse(
 			end
 			assert(
 				#filtered > 0,
-				`Override constrains '{sourceName}' to {semver.formatConstraint(registryOverrides[sourceName])}, but no matching version exists in the registry`
+				`Override constrains '{sourceName}' to {semver.formatConstraint(
+					registryOverrides[sourceName]
+				)}, but no matching version exists in the registry`
 			)
 			effective[pkgName] = filtered
 		elseif sourceOverrideNames[sourceName] then

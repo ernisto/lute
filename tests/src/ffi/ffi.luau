@@ -5,6 +5,8 @@ local c = require("@lute/ffi").c
 
 local intCallback = c.fn(c.int)(c.int)
 
+local Point = c.struct({ { tag = c.char }, { x = c.int }, { y = c.int } })
+
 local lib = c.load(libraryPath, {
 	call_int_callback = c.fn(c.int)(intCallback, c.int),
 	call_guarded = c.fn(c.int)(intCallback, c.int),
@@ -14,6 +16,8 @@ local lib = c.load(libraryPath, {
 	call_stored_callback = c.fn(c.int)(c.int),
 	add_int64 = c.fn(c.int64)(c.int64, c.int64),
 	max_uint64 = c.fn(c.uint64)(),
+	point_sum = c.fn(c.int)(Point),
+	make_point = c.fn(Point)(c.char, c.int, c.int),
 })
 
 local function expectError(expected: string, f: (...any) -> ...any, ...: any)
@@ -98,3 +102,18 @@ assert(buffer.readu32(max, 0) == 0xFFFFFFFF and buffer.readu32(max, 4) == 0xFFFF
 
 expectError("out of range", lib.add_int64, 2 ^ 63, 0)
 expectError("integer", lib.add_int64, 0.5, 0)
+
+-- structs: tables in and out, or a buffer of the struct's exact size in
+assert(Point.size == 12)
+assert(lib.point_sum({ tag = 1, x = 20, y = 300 }) == 321)
+
+local made = lib.make_point(-1, 2, 3)
+assert(made.tag == -1 and made.x == 2 and made.y == 3)
+
+local packed = buffer.create(Point.size)
+buffer.writei8(packed, 0, 1)
+buffer.writei32(packed, 4, 20)
+buffer.writei32(packed, 8, 300)
+assert(lib.point_sum(packed) == 321)
+
+expectError("12 bytes", lib.point_sum, buffer.create(8))

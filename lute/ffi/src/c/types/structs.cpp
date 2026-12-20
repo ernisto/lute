@@ -1,3 +1,5 @@
+#include <cstring>
+
 #include "ffi.h"
 
 #include "lua.h"
@@ -77,6 +79,17 @@ int StructCType::deserialize(lua_State* L, const ffi_arg* data)
 
 void StructCType::serialize(lua_State* L, int index, ffi_arg* to, CallState& state)
 {
+    if (lua_isbuffer(L, index))
+    {
+        size_t length = 0;
+        void* data = lua_tobuffer(L, index, &length);
+        if (length != type.size)
+            luaL_error(L, "Expected a buffer of %d bytes for the struct, got %d bytes", int(type.size), int(length));
+
+        std::memcpy(to, data, length);
+        return;
+    }
+
     luaL_checktype(L, index, LUA_TTABLE);
 
     const size_t fieldsCount = fields.size();

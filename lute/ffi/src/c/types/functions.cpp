@@ -1,4 +1,5 @@
-#include <csetjmp>
+#include <algorithm>
+#include <cstring>
 #include <memory>
 
 #include "ffi.h"
@@ -47,12 +48,6 @@ int CFunction::luaCall(lua_State* L)
         functionInfo.argumentTypes[i]->serialize(L, static_cast<int>(i + 1), argumentValues[i].get(), state);
     }
 
-    if (setjmp(state.errorBuffer) != 0)
-    {
-        lua_error(L);
-        return 0;
-    }
-
     // Create temporary array of pointers for ffi_call
     std::vector<void*> argPointers;
     argPointers.reserve(argCount);
@@ -62,6 +57,13 @@ int CFunction::luaCall(lua_State* L)
     }
 
     ffi_call(&cif, functionPointer, returnValue.get(), argPointers.data());
+
+    if (state.callbackErrorRef != LUA_NOREF)
+    {
+        lua_getref(L, state.callbackErrorRef);
+        lua_unref(L, state.callbackErrorRef);
+        lua_error(L);
+    }
 
     return functionInfo.returnType->deserialize(L, returnValue.get());
 }
@@ -87,12 +89,11 @@ int CFunctionType::deserialize(lua_State* L, const ffi_arg* data)
 
 struct LuaClosureContext
 {
-    LuaClosureContext(lua_State* inL, int inFunctionRef, FunctionInfo* inFunctionInfo, CallState* inState, std::jmp_buf* inJumpBuffer)
+    LuaClosureContext(lua_State* inL, int inFunctionRef, FunctionInfo* inFunctionInfo, CallState* inState)
         : L{inL}
         , functionRef{inFunctionRef}
         , functionInfo{inFunctionInfo}
         , state{inState}
-        , jumpBuffer{inJumpBuffer}
     {
     }
 
@@ -108,34 +109,61 @@ struct LuaClosureContext
     int functionRef;
     FunctionInfo* functionInfo;
     CallState* state;
-    std::jmp_buf* jumpBuffer;
     ffi_cif cif;
 };
 
-static void closureTrampoline(ffi_cif* cif, void* ret, void** args, void* userdata)
+struct TrampolineCall
 {
-    auto* data = static_cast<LuaClosureContext*>(userdata);
-    lua_State* L = data->L;
+    LuaClosureContext* context;
+    void* ret;
+    void** args;
+};
 
-    lua_getref(L, data->functionRef);
+// Runs under lua_pcall, so a Luau error never unwinds through the C frames between ffi_call and the callback.
+static int trampolineBody(lua_State* L)
+{
+    auto* call = static_cast<TrampolineCall*>(lua_tolightuserdata(L, 1));
+    FunctionInfo& info = *call->context->functionInfo;
+    const int argCount = static_cast<int>(info.argumentTypes.size());
+    const bool hasReturn = info.returnType->type.type != FFI_TYPE_VOID;
 
-    const int argCount = static_cast<int>(data->functionInfo->argumentTypes.size());
+    luaL_checkstack(L, argCount + 1, nullptr);
+
+    lua_getref(L, call->context->functionRef);
     for (int i = 0; i < argCount; ++i)
     {
-        data->functionInfo->argumentTypes[i]->deserialize(L, reinterpret_cast<const ffi_arg*>(args[i]));
+        info.argumentTypes[i]->deserialize(L, static_cast<const ffi_arg*>(call->args[i]));
     }
 
-    const int nresults = (data->cif.rtype->type != FFI_TYPE_VOID) ? 1 : 0;
-    const int status = lua_pcall(L, argCount, nresults, 0);
-    if (status != LUA_OK)
+    lua_call(L, argCount, hasReturn ? 1 : 0);
+
+    if (hasReturn)
     {
-        std::longjmp(*data->jumpBuffer, 1);
+        info.returnType->serialize(L, -1, static_cast<ffi_arg*>(call->ret), *call->context->state);
+    }
+
+    return 0;
+}
+
+static void closureTrampoline(ffi_cif* cif, void* ret, void** args, void* userdata)
+{
+    auto* context = static_cast<LuaClosureContext*>(userdata);
+    CallState& state = *context->state;
+    lua_State* L = context->L;
+
+    std::memset(ret, 0, std::max(cif->rtype->size, sizeof(ffi_arg)));
+
+    // After a callback fails, the C function still runs to completion; later callbacks return zero without running Luau.
+    if (state.callbackErrorRef != LUA_NOREF)
         return;
-    }
 
-    if (data->cif.rtype->type != FFI_TYPE_VOID)
+    TrampolineCall call{context, ret, args};
+
+    lua_pushcfunction(L, trampolineBody, "ffi callback");
+    lua_pushlightuserdata(L, &call);
+    if (lua_pcall(L, 1, 0, 0) != LUA_OK)
     {
-        data->functionInfo->returnType->serialize(L, -1, reinterpret_cast<ffi_arg*>(ret), *data->state);
+        state.callbackErrorRef = lua_ref(L, -1);
         lua_pop(L, 1);
     }
 }
@@ -148,7 +176,7 @@ void CFunctionType::serialize(lua_State* L, int index, ffi_arg* to, CallState& s
     int functionRef = lua_ref(L, -1);
     lua_pop(L, 1);
 
-    auto* userData = state.create<LuaClosureContext>(L, functionRef, &functionInfo, &state, &state.errorBuffer);
+    auto* userData = state.create<LuaClosureContext>(L, functionRef, &functionInfo, &state);
 
     ffi_status status = ffi_prep_cif(
         &userData->cif, FFI_DEFAULT_ABI, functionInfo.argumentTypes.size(), &functionInfo.returnType->type, functionInfo.argumentTypePointers.get()

@@ -1,6 +1,7 @@
 #pragma once
 
-#include <csetjmp>
+#include "lua.h"
+
 #include <functional>
 #include <vector>
 
@@ -30,7 +31,9 @@ public:
         return ptr;
     }
 
-    std::jmp_buf errorBuffer;
+    /// Registry ref to the first error raised by a Luau callback during the call, or LUA_NOREF.
+    int callbackErrorRef = LUA_NOREF;
+
 private:
     std::vector<std::function<void()>> callbacks;
 };

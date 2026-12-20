@@ -8,6 +8,8 @@ local intCallback = c.fn(c.int)(c.int)
 local lib = c.load(libraryPath, {
 	call_int_callback = c.fn(c.int)(intCallback, c.int),
 	call_guarded = c.fn(c.int)(intCallback, c.int),
+	string_length = c.fn(c.int)(c.pointer),
+	uppercase_in_place = c.fn(c.void)(c.pointer),
 })
 
 local function expectError(expected: string, f: (...any) -> ...any, ...: any)
@@ -40,3 +42,11 @@ end, 1)
 assert(lib.call_guarded(function(x)
 	return x
 end, 5) == 5, "the C function finishes even when its callback fails")
+
+-- strings and nil as pointers
+assert(lib.string_length("hello") == 5)
+assert(lib.string_length(nil) == -1)
+
+local text = "abc"
+lib.uppercase_in_place(text)
+assert(text == "abc", "C writes to a copy, not to the Luau string")

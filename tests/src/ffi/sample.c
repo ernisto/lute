@@ -25,3 +25,25 @@ EXPORT int call_guarded(int_callback callback, int value)
 
     return result;
 }
+
+// Returns the string's length, or -1 for NULL.
+EXPORT int string_length(const char* str)
+{
+    if (!str)
+        return -1;
+
+    int length = 0;
+    while (str[length])
+        length++;
+
+    return length;
+}
+
+EXPORT void uppercase_in_place(char* str)
+{
+    for (; *str; str++)
+    {
+        if (*str >= 'a' && *str <= 'z')
+            *str -= 'a' - 'A';
+    }
+}

@@ -27,7 +27,7 @@ public:
         : L{other.L}
         , obj{other.obj}
     {
-        lua_getref(L, ref);
+        lua_getref(L, other.ref);
 
         ref = lua_ref(L, -1);
 

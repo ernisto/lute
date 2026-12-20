@@ -28,6 +28,7 @@ target_sources(Lute.Test PRIVATE
     src/compile.test.cpp
     src/runsource.test.cpp
     src/configresolver.test.cpp
+    src/ffi.test.cpp
     src/json.test.cpp
     src/lutefs.test.cpp
     src/modulepath.test.cpp
@@ -48,3 +49,8 @@ set_target_properties(Lute.Test PROPERTIES OUTPUT_NAME lute-tests)
 target_compile_features(Lute.Test PUBLIC cxx_std_17)
 target_link_libraries(Lute.Test PRIVATE Lute.CLI.lib Lute.Common Lute.Luau Lute.Net Lute.Require Lute.Runtime Lute.Debug Luau.CLI.lib Luau.Analysis Luau.Compiler Luau.VM)
 target_compile_options(Lute.Test PRIVATE ${LUTE_OPTIONS})
+
+add_library(Lute.Test.FFISample SHARED src/ffi/sample.c)
+set_target_properties(Lute.Test.FFISample PROPERTIES OUTPUT_NAME ffisample WINDOWS_EXPORT_ALL_SYMBOLS OFF INTERPROCEDURAL_OPTIMIZATION OFF)
+add_dependencies(Lute.Test Lute.Test.FFISample)
+target_compile_definitions(Lute.Test PRIVATE LUTE_FFI_SAMPLE_PATH="$<TARGET_FILE:Lute.Test.FFISample>")

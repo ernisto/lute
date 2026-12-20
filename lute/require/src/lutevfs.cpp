@@ -3,6 +3,7 @@
 #include "lute/common.h"
 #include "lute/crypto.h"
 #include "lute/debug.h"
+#include "lute/ffi.h"
 #include "lute/fs.h"
 #include "lute/io.h"
 #include "lute/luau.h"
@@ -25,6 +26,7 @@ const Luau::DenseHashMap<std::string, lua_CFunction> kLuteModules = []()
 {
     Luau::DenseHashMap<std::string, lua_CFunction> map;
     map["@lute/crypto.luau"] = luteopen_crypto;
+    map["@lute/ffi.luau"] = luteopen_ffi;
     map["@lute/fs.luau"] = luteopen_fs;
     map["@lute/io.luau"] = luteopen_io;
     map["@lute/luau/init.luau"] = luteopen_luau;

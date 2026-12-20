@@ -69,3 +69,21 @@ EXPORT unsigned long long max_uint64(void)
 {
     return ~0ULL;
 }
+
+struct point
+{
+    char tag;
+    int x;
+    int y;
+};
+
+EXPORT int point_sum(struct point p)
+{
+    return p.tag + p.x + p.y;
+}
+
+EXPORT struct point make_point(char tag, int x, int y)
+{
+    struct point p = {tag, x, y};
+    return p;
+}

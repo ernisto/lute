@@ -1,5 +1,6 @@
 #include <cstdint>
 #include <cstring>
+#include <string>
 
 #include "lua.h"
 #include "lualib.h"
@@ -134,13 +135,24 @@ void PrimitiveCType::serialize(lua_State* L, int index, ffi_arg* to, CallState& 
         {
             pointerValue = luaL_checkbuffer(L, index, nullptr);
         }
+        else if (lua_type(L, index) == LUA_TSTRING)
+        {
+            // copied, so C can neither write into nor keep a pointer to Luau's string
+            size_t length = 0;
+            const char* str = lua_tolstring(L, index, &length);
+            pointerValue = state.create<std::string>(str, length)->data();
+        }
+        else if (lua_isnil(L, index))
+        {
+            pointerValue = nullptr;
+        }
         else if (lua_islightuserdata(L, index))
         {
             pointerValue = lua_touserdata(L, index);
         }
         else
         {
-            luaL_error(L, "Expected lightuserdata or buffer for pointer type");
+            luaL_error(L, "Expected lightuserdata, buffer, string or nil for pointer type");
         }
 
         std::memcpy(to, &pointerValue, sizeof(pointerValue));

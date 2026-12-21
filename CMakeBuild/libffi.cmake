@@ -24,7 +24,7 @@
 # Modified so everything is done in a single file, properly builds with MSVC and some other fixes.
 
 cmake_minimum_required(VERSION 3.10)
-project(libffi C ASM)
+project(libffi C)
 
 set(LIBFFI_SOURCE_DIR ${CMAKE_CURRENT_SOURCE_DIR}/extern/libffi)
 
@@ -404,6 +404,8 @@ foreach(ASM_PATH IN LISTS WIN_ASSEMBLY_LIST)
     set_source_files_properties("${CMAKE_CURRENT_BINARY_DIR}/${ASM_FILENAME}.asm" PROPERTIES GENERATED TRUE)
 
     if(TARGET_PLATFORM MATCHES X86.*)
+        # NASM (enabled by BoringSSL) also claims .asm, so name the assembler explicitly.
+        set_source_files_properties("${CMAKE_CURRENT_BINARY_DIR}/${ASM_FILENAME}.asm" PROPERTIES LANGUAGE ASM_MASM)
         list(APPEND SOURCES_LIST ${CMAKE_CURRENT_BINARY_DIR}/${ASM_FILENAME}.asm)
     else()
         add_custom_command(

@@ -16,6 +16,12 @@ project(
     LANGUAGES CXX C
 )
 
+# libffi assembles MASM sources on x86/x64 MSVC. Enabling the language here, before any subdirectory,
+# gives every directory its build rules; enabling it later in libffi.cmake fails the Ninja generate step.
+if(MSVC AND CMAKE_C_COMPILER_ARCHITECTURE_ID MATCHES "^(x64|X86)$")
+    enable_language(ASM_MASM)
+endif()
+
 # luau setup
 set(LUAU_BUILD_CLI OFF)
 set(LUAU_BUILD_TESTS OFF)

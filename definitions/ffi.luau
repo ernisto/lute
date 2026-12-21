@@ -1,3 +1,4 @@
+-- lute-lint-global-ignore(unused_variable)
 --!strict
 
 type function AccessPhantom(t: type)
@@ -43,12 +44,13 @@ type function LoadReturn(t: type)
 	local result = {}
 
 	for k, v in t:properties() do
-		result[k] = AccessPhantom(v.read)
+		if v.read then
+			result[k] = AccessPhantom(v.read)
+		end
 	end
 
 	return types.newtable(result)
 end
-
 
 type function MakeStructFromUnions(inner: type): type
 	local fields = if inner.tag == "union" then inner:components() else { inner }
@@ -118,7 +120,7 @@ function ffi.c.load<T>(libpath: string, lib: T): LoadReturn<T>
 	error("not implemented")
 end
 
-function ffi.c.struct<T>(structdef: {T}): CType<MakeStructFromUnions<T>>
+function ffi.c.struct<T>(structdef: { T }): CType<MakeStructFromUnions<T>>
 	error("not implemented")
 end
 

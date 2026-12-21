@@ -12,3 +12,7 @@ constexpr int kSignalHandleTag = 120;
 constexpr int kTargetTag = 119;
 constexpr int kIncrementalHasherTag = 118;
 constexpr int kTtyHandleTag = 117;
+constexpr int kCTypeTag = 116;
+constexpr int kCFunctionTag = 115;
+constexpr int kCClosureTag = 114;
+constexpr int kCPointerTag = 113;

@@ -17,8 +17,12 @@
 
 static void lua_close_checked(lua_State* L)
 {
-    if (L)
-        lua_close(L);
+    if (!L)
+        return;
+
+    luteClosingState = true;
+    lua_close(L);
+    luteClosingState = false;
 }
 
 ThreadToContinue::ThreadToContinue(bool success, std::shared_ptr<Ref> ref, int argumentCount)

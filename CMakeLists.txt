@@ -22,6 +22,12 @@ project(
     LANGUAGES CXX C
 )
 
+# libffi assembles MASM sources on x86/x64 MSVC. Enabling the language here, before any subdirectory,
+# gives every directory its build rules; enabling it later in libffi.cmake fails the Ninja generate step.
+if(MSVC AND CMAKE_C_COMPILER_ARCHITECTURE_ID MATCHES "^(x64|X86)$")
+    enable_language(ASM_MASM)
+endif()
+
 # Enable sanitizers globally before any subdirectory is added
 option(LUTE_ENABLE_SANITIZERS "Enable sanitizers" OFF)
 option(LUTE_STDLESS "Build without embedded Luau sources (for bootstrapping)" OFF)
@@ -231,6 +237,11 @@ set(UWEBSOCKETS_INCLUDE_DIR ${PROJECT_SOURCE_DIR}/extern/uWebSockets/src)
 # libsodium for `pwhash`
 include(libsodium)
 
+# libffi setup
+set(FFI_STATIC_BUILD ON)
+set(NO_JAVA_RAW_API ON)
+include(libffi)
+
 # Lute
 set(LUTE_OPTIONS)
 
@@ -260,6 +271,7 @@ add_subdirectory(lute/mounts)
 add_subdirectory(lute/require)
 add_subdirectory(lute/runtime)
 add_subdirectory(lute/crypto)
+add_subdirectory(lute/ffi)
 add_subdirectory(lute/fs)
 add_subdirectory(lute/luau)
 add_subdirectory(lute/net)

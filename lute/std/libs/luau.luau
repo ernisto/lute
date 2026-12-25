@@ -69,18 +69,9 @@ function luau.resolveModule(modulepath: string, frompath: path.Pathlike): path.P
 	return luteLuau.resolveModule(modulepath, `@{frompathString}`)
 end
 
---- The Luau configuration that applies to a file: its `.luaurc` / `.config.luau` files, merged from the root down.
-export type LuauConfig = luteLuau.LuauConfig
-
---- Resolves the Luau configuration for the file at `filepath` by walking up its directories and merging every `.luaurc` / `.config.luau` found.
-function luau.resolveConfig(filepath: path.Pathlike): LuauConfig
-	local filepathString = if typeof(filepath) == "string" then filepath else path.format(filepath)
-	return luteLuau.resolveConfig(filepathString)
-end
-
 --- A `.config.luau`, evaluated; see `@lute/luau/config` for its sections.
 export type Config = luteConfig.Config
-export type LuauSettings = luteConfig.LuauSettings
+export type LuauConfig = luteConfig.LuauConfig
 export type LuteConfig = luteConfig.LuteConfig
 export type LintConfig = luteConfig.LintConfig
 export type LintRuleConfig = luteConfig.LintRuleConfig

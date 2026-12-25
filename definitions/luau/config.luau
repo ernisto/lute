@@ -3,7 +3,7 @@
 local config = {}
 
 --- `luau` of a `.config.luau`: the same settings as a `.luaurc`.
-export type LuauSettings = {
+export type LuauConfig = {
 	read languagemode: ("strict" | "nonstrict" | "nocheck")?,
 	read lint: { [string]: boolean }?, -- lint name (or "*") -> enabled
 	read linterrors: boolean?,
@@ -68,7 +68,7 @@ export type LuteConfig = {
 --- A `.config.luau`, evaluated. Only the sections lute and Luau read are typed; the table holds every other
 --- section too, so intersect this type to name a tool's own.
 export type Config = {
-	read luau: LuauSettings?,
+	read luau: LuauConfig?,
 	read lute: LuteConfig?,
 }
 

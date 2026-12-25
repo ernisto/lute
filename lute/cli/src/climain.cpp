@@ -74,6 +74,7 @@ Format Options: (experimental)
 	lute format [options...] [paths...]
 		Formats the specified Luau files in place. Defaults to the working directory.
 			-c, --check             Report unformatted files and exit 1 without modifying them.
+			--stdin                 Format source read from stdin instead of files, writing the result to stdout.
 
 Lint Options:
 	lute lint [options...] [paths...]

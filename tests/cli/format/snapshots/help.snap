@@ -10,4 +10,5 @@ Options:
   --width - Layout column width (default: 120, or lute.format.columnWidth)
   --indent-width - Columns per indent level (default: 4, or lute.format.indentWidth)
   --use-spaces - Indent with spaces instead of tabs (or lute.format.indentType)
+  --stdin - Format source read from stdin instead of files, writing the result to stdout
   [files...] - Files or directories to format (defaults to current directory)

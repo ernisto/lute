@@ -1,6 +1,8 @@
 const cli = require("@batteries/cli")
 const format = require("@self/format")
 const fs = require("@std/fs")
+const io = require("@std/io")
+const luteIo = require("@lute/io")
 const path = require("@std/path")
 const process = require("@std/process")
 
@@ -55,7 +57,7 @@ const function configuredOptions(): { [string]: any }
 		end
 		const accepted = SETTINGS[key]
 		if accepted == nil then
-			print(`Warning: {setting.source}: unknown setting lute.format.{key}, ignoring it`)
+			io.ewrite(`Warning: {setting.source}: unknown setting lute.format.{key}, ignoring it\n`)
 			continue
 		elseif not isValid(setting.value, accepted) then
 			const expected = if typeof(accepted) == "table"
@@ -68,6 +70,22 @@ const function configuredOptions(): { [string]: any }
 	return options
 end
 
+-- `io.read` returns one chunk per call and errors at the end of the stream; any other error must not pass for the
+-- end, or the caller would get truncated source back.
+const function readStdin(): string
+	const chunks = {}
+	while true do
+		const ok, chunk = pcall(luteIo.read)
+		if ok then
+			table.insert(chunks, chunk)
+		elseif chunk == "end of file" then
+			return table.concat(chunks)
+		else
+			error(chunk, 0)
+		end
+	end
+end
+
 const function main(...: string)
 	const args = cli.parser()
 	args:add("help", "flag", { help = "Show this help message", aliases = { "h" } })
@@ -77,6 +95,7 @@ const function main(...: string)
 	args:add("width", "option", { help = "Layout column width (default: 120, or lute.format.columnWidth)" })
 	args:add("indent-width", "option", { help = "Columns per indent level (default: 4, or lute.format.indentWidth)" })
 	args:add("use-spaces", "flag", { help = "Indent with spaces instead of tabs (or lute.format.indentType)" })
+	args:add("stdin", "flag", { help = "Format source read from stdin instead of files, writing the result to stdout" })
 	args:add("files", "variadic", { help = "Files or directories to format (defaults to current directory)" })
 	args:parse({ ... })
 
@@ -103,6 +122,30 @@ const function main(...: string)
 	const options: format.Options = table.freeze(configured)
 
 	local inputPaths = args:variadics()
+
+	if args:has("stdin") then
+		if #inputPaths > 0 then
+			io.ewrite("Error: --stdin can't be combined with files.\n")
+			process.exit(1)
+		end
+		const readOk, source = pcall(readStdin)
+		if not readOk then
+			io.ewrite(`Error: failed to read stdin: {source}\n`)
+			process.exit(1)
+		end
+		const formattedOk, formatted = pcall(format.formatSource, source, options)
+		if not formattedOk then
+			io.ewrite(`Error: {formatted}\n`)
+			process.exit(1)
+		end
+		if not check then
+			io.write(formatted)
+		elseif formatted ~= source then
+			process.exit(1)
+		end
+		return
+	end
+
 	if #inputPaths == 0 then
 		inputPaths = table.freeze({ "." })
 	end

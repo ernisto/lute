@@ -53,6 +53,20 @@ const function runLute(...: string): process.ProcessResult
 	return runLuteFrom(path.format(workdir), ...)
 end
 
+-- `process.run` can't write to stdin, so a shell script pipes `source` from a file.
+const function formatStdin(source: string, ...: string): process.ProcessResult
+	const lute = `"{lutePath}" {table.concat({ "format", "--stdin", ... }, " ")}`
+	fs.writeStringToFile(path.join(workdir, "source.txt"), source)
+
+	const script = path.join(workdir, if system.win32 then "pipe.bat" else "pipe.sh")
+	fs.writeStringToFile(script, if system.win32 then `@type source.txt | {lute}` else `cat source.txt | {lute}`)
+
+	const shell = if system.win32 then { "cmd", "/c", ".\\pipe.bat" } else { "sh", "pipe.sh" }
+	const result = process.run(shell, { cwd = path.format(workdir) })
+	result.stdout = testutil.normalizeLineEndings(result.stdout)
+	return result
+end
+
 test.suite("LuteFormat", function(suite)
 	suite:beforeEach(function()
 		if fs.exists(workdir) then
@@ -264,7 +278,7 @@ test.suite("LuteFormat", function(suite)
 
 		const result = runLute("format", path.format(workdir))
 		assert.eq(result.exitcode, 0)
-		assert.strContains(result.stdout, "unknown setting lute.format.notASetting")
+		assert.strContains(result.stderr, "unknown setting lute.format.notASetting")
 		assert.eq(readNormalizedFile(child("input.luau")), "print('a')\n")
 	end)
 
@@ -289,6 +303,55 @@ test.suite("LuteFormat", function(suite)
 		const result = runLute("format", "--width", "80", "--indent-width", "2", "--use-spaces", target)
 		assert.eq(result.exitcode, 0)
 		assert.eq(fs.readFileToString(target), FORMATTED)
+	end)
+
+	suite:case("--stdin writes the formatted source to stdout", function(assert)
+		const result = formatStdin(UNFORMATTED)
+		assert.eq(result.exitcode, 0)
+		assert.eq(result.stdout, FORMATTED)
+	end)
+
+	suite:case("--stdin reads lute.format settings, keeping warnings out of stdout", function(assert)
+		copyFixture("unknown-settings")
+
+		const result = formatStdin('print("a")\n')
+		assert.eq(result.exitcode, 0)
+		assert.eq(result.stdout, "print('a')\n")
+		assert.strContains(result.stderr, "unknown setting lute.format.notASetting")
+	end)
+
+	suite:case("--stdin reads a source larger than one read", function(assert)
+		const source = string.rep("print(1)\n", 20000)
+		const result = formatStdin(source)
+		assert.eq(result.exitcode, 0)
+		assert.that(result.stdout == source)
+	end)
+
+	suite:case("--stdin with --check only reports through the exit code", function(assert)
+		const unformatted = formatStdin(UNFORMATTED, "--check")
+		assert.eq(unformatted.exitcode, 1)
+		assert.eq(unformatted.stdout, "")
+
+		const formatted = formatStdin(FORMATTED, "--check")
+		assert.eq(formatted.exitcode, 0)
+		assert.eq(formatted.stdout, "")
+	end)
+
+	suite:case("--stdin reports a syntax error on stderr", function(assert)
+		const result = formatStdin("local = 1")
+		assert.eq(result.exitcode, 1)
+		assert.eq(result.stdout, "")
+		assert.strContains(result.stderr, "Error: ")
+	end)
+
+	suite:case("--stdin can't be combined with files", function(assert)
+		copyFixture("formatting")
+		const target = child("unformatted.luau")
+
+		const result = formatStdin("print( 1 )", target)
+		assert.eq(result.exitcode, 1)
+		assert.strContains(result.stderr, "--stdin can't be combined with files")
+		assert.eq(fs.readFileToString(target), UNFORMATTED)
 	end)
 
 	suite:case("accepts -c and -v as aliases for --check and --verbose", function(assert)
